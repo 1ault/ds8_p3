@@ -1,0 +1,443 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage[spanish,es-noquoting,es-tabla]{babel}
+\usepackage{lmodern}
+\usepackage[margin=2.3cm]{geometry}
+\usepackage{graphicx,float,booktabs,tabularx,longtable,array,enumitem,caption}
+\usepackage[table]{xcolor}
+\usepackage{listings,tcolorbox,fancyhdr,titlesec}
+\usepackage[hidelinks]{hyperref}
+\usepackage{xurl}
+\tcbuselibrary{skins,breakable}
+
+% ---------------------------------------------------------------- datos
+\newcommand{\curso}{Desarrollo de Software VIII}
+\newcommand{\titulo}{EV SmartCharge}
+\newcommand{\subtitulo}{Microrred eléctrica e infraestructura de carga para vehículos eléctricos con Raspberry Pi Pico W, MQTT, SQLite y ThingSpeak}
+% >>> completar con los datos del grupo <<<
+\newcommand{\integrantes}{Nombre Apellido -- cédula\\ Nombre Apellido -- cédula}
+\newcommand{\profesor}{Nombre del profesor}
+\newcommand{\grupo}{Grupo}
+
+% ---------------------------------------------------------------- estilo
+\definecolor{cPri}{HTML}{1F6FEB}\definecolor{cOsc}{HTML}{0D1117}
+\definecolor{cVer}{HTML}{1A7F37}\definecolor{cRoj}{HTML}{CF222E}\definecolor{cGr}{HTML}{57606A}
+\definecolor{cFon}{HTML}{F6F8FA}
+\graphicspath{{../img/}{../capturas/}}
+\setlength{\parskip}{4pt}\setlength{\parindent}{0pt}
+\titleformat{\section}{\Large\bfseries\color{cPri}}{\thesection}{.6em}{}
+\titleformat{\subsection}{\large\bfseries\color{cOsc}}{\thesubsection}{.6em}{}
+\pagestyle{fancy}\fancyhf{}
+\lhead{\small\color{cGr}\titulo}\rhead{\small\color{cGr}\curso}\cfoot{\small\thepage}
+\renewcommand{\headrulewidth}{.4pt}
+\captionsetup{font=small,labelfont={bf,color=cPri}}
+\setlist{itemsep=1pt,topsep=3pt}
+
+\lstset{basicstyle=\ttfamily\footnotesize, backgroundcolor=\color{cFon}, frame=single,
+  rulecolor=\color{cGr!40}, breaklines=true, columns=fullflexible, keepspaces=true,
+  numbers=left, numberstyle=\tiny\color{cGr}, keywordstyle=\color{cPri}\bfseries,
+  commentstyle=\color{cVer}\itshape, stringstyle=\color{cRoj!80!black}, showstringspaces=false,
+  literate={á}{{\'a}}1 {é}{{\'e}}1 {í}{{\'i}}1 {ó}{{\'o}}1 {ú}{{\'u}}1 {ñ}{{\~n}}1
+           {Á}{{\'A}}1 {É}{{\'E}}1 {Í}{{\'I}}1 {Ó}{{\'O}}1 {Ú}{{\'U}}1 {Ñ}{{\~N}}1
+           {°}{{\textdegree}}1 {·}{{\textperiodcentered}}1 {→}{{$\rightarrow$}}2 {—}{{---}}1
+           {×}{{$\times$}}1 {≥}{{$\geq$}}1 {≤}{{$\leq$}}1 {²}{{\textsuperscript{2}}}1}
+\lstdefinelanguage{json}{morestring=[b]", literate=*{:}{{\color{cGr}:}}1}
+
+% figura con respaldo: si la captura aun no existe, deja un recuadro
+\newcommand{\captura}[3][\linewidth]{%
+  \begin{figure}[H]\centering
+  \IfFileExists{../capturas/#2.png}{\includegraphics[width=#1]{#2}}%
+   {\IfFileExists{../img/#2.png}{\includegraphics[width=#1]{#2}}%
+    {\fbox{\parbox[c][4cm][c]{.8\linewidth}{\centering\color{cGr}captura pendiente: \texttt{\detokenize{#2}}}}}}%
+  \caption{#3}\label{fig:#2}\end{figure}}
+
+\newtcolorbox{nota}[1][]{colback=cPri!5, colframe=cPri, boxrule=.6pt, arc=2pt, left=6pt,
+  right=6pt, top=4pt, bottom=4pt, fonttitle=\bfseries\small, #1}
+
+\begin{document}
+% ================================================================ portada
+\begin{titlepage}
+\centering
+{\large Universidad Tecnológica de Panamá\par}
+{\large Facultad de Ingeniería de Sistemas Computacionales\par}
+\vspace{1.2cm}
+{\large \curso\par}
+{\normalsize Proyecto final · categoría \emph{Conecta y programa}\par}
+\vspace{2cm}
+{\color{cPri}\Huge\bfseries \titulo\par}
+\vspace{.4cm}
+{\Large \subtitulo\par}
+\vspace{1.4cm}
+\includegraphics[width=.75\linewidth]{wokwi_00_circuito_breadboard}
+\vfill
+\begin{tabular}{rl}
+\textbf{Integrantes:} & \begin{tabular}[t]{@{}l@{}}\integrantes\end{tabular}\\[4pt]
+\textbf{Profesor:} & \profesor\\
+\textbf{Grupo:} & \grupo\\
+\textbf{Fecha:} & \today
+\end{tabular}
+\end{titlepage}
+
+\tableofcontents
+\newpage
+
+% ================================================================ 1
+\section{Introducción}
+La adopción de vehículos eléctricos (VE) traslada al edificio una carga nueva, grande y flexible. Un cargador de nivel 2 de 7.4\,kW puede duplicar la demanda de una vivienda. Si se conecta sin control, la acometida se sobrecarga justo en las horas pico. Por eso la recarga inteligente (\emph{smart charging}) ajusta la potencia del cargador en tiempo real, considerando:
+\begin{itemize}
+  \item la generación solar disponible;
+  \item el consumo del resto del edificio;
+  \item el límite contratado con la distribuidora;
+  \item las señales de respuesta a la demanda que esta envía.
+\end{itemize}
+
+Este proyecto implementa un prototipo IoT completo de ese escenario, compuesto por:
+\begin{itemize}
+  \item un nodo de borde, una \textbf{Raspberry Pi Pico W} con MicroPython simulada en Wokwi sobre una breadboard, con 5 entradas (4 sensores y 2 pulsadores) y 5 actuadores;
+  \item la mensajería \textbf{MQTT} a través del broker público HiveMQ;
+  \item un \textbf{backend en Python} que persiste en \textbf{SQLite} y expone una API, un panel web y una CLI;
+  \item la plataforma en la nube \textbf{ThingSpeak}, que aporta el dashboard en tiempo real y el envío de comandos al nodo mediante TalkBack.
+\end{itemize}
+
+\subsection{Objetivos}
+\begin{itemize}
+  \item Diseñar y cablear en Wokwi un nodo con al menos 3 sensores y 3 actuadores sobre breadboard.
+  \item Programar un firmware modular y orientado a eventos, con interrupciones de hardware, un temporizador de hardware y tareas asíncronas.
+  \item Comunicar el nodo por MQTT con telemetría, eventos, estado (Last Will) y comandos con acuse de recibo.
+  \item Guardar las lecturas, eventos y comandos en SQLite con marcas de tiempo y consultar los históricos.
+  \item Mantener un registro local en el nodo, con marcas de tiempo atómicas y una cola de reenvío por si se pierde la conexión.
+  \item Publicar un dashboard en ThingSpeak y enviar comandos desde la nube al dispositivo.
+\end{itemize}
+
+% ================================================================ 2
+\section{Escenario: microrred con punto de carga}
+El sistema modela un edificio con paneles fotovoltaicos (hasta 6\,kW), una demanda propia variable (hasta 10\,kW), una acometida con un límite de 9\,kW y un cargador de VE de 1.4 a 7.4\,kW. La Tabla~\ref{tab:sensores} relaciona cada componente simulado con la magnitud física que representa.
+
+\begin{table}[H]\centering\small
+\caption{Componentes del nodo y su papel en la microrred}\label{tab:sensores}
+\begin{tabularx}{\linewidth}{@{}llX l@{}}\toprule
+\textbf{Tipo} & \textbf{Componente} & \textbf{Representa} & \textbf{GPIO}\\\midrule
+Sensor & LDR & Irradiancia $\rightarrow$ generación solar $P_{solar}$ (0--6\,kW) & GP26 (ADC0)\\
+Sensor & Potenciómetro & Demanda del edificio $P_{edificio}$ (0--10\,kW) & GP27 (ADC1)\\
+Sensor & DHT22 & Temperatura y humedad del cargador & GP28\\
+Sensor & HC-SR04 & Presencia del vehículo en la plaza ($<$ 60\,cm) & GP17 / GP16\\
+Entrada & Pulsador rojo & Parada de emergencia (E-STOP), por IRQ & GP19\\
+Entrada & Pulsador verde & Iniciar o terminar la sesión y restablecer fallas, por IRQ & GP18\\\midrule
+Actuador & Relé + LED & Contactor que energiza el cargador & GP2\\
+Actuador & Servo & Bloqueo mecánico del conector & GP3 (PWM)\\
+Actuador & LED RGB & Estado (verde, cian, azul, ámbar, rojo) & GP22/21/20 (PWM)\\
+Actuador & Buzzer & Avisos y sirena de falla & GP6 (PWM)\\
+Actuador & LCD 16$\times$2 I\textsuperscript{2}C & Potencias, estado y energía & GP4 / GP5\\\bottomrule
+\end{tabularx}\end{table}
+
+\subsection{Lógica de control}
+Cada segundo el nodo calcula la potencia que puede tomar el cargador. En el modo \emph{normal} usa
+\[ P_{EV} = \min\bigl(P_{red,lim} + P_{solar} - P_{edificio},\; 7.4\,\mathrm{kW}\bigr). \]
+En el modo \emph{eco} solo usa el excedente solar ($P_{solar} - P_{edificio}$). En el modo \emph{fast} ignora el tope de respuesta a la demanda.
+
+Además:
+\begin{itemize}
+  \item a partir de 40\,°C la potencia se reduce a la mitad;
+  \item a 55\,°C el cargador entra en falla;
+  \item si la potencia disponible cae por debajo del mínimo de la norma (1.4\,kW, 6\,A), la sesión se pausa en lugar de cortarse.
+\end{itemize}
+
+La potencia que se toma de la red es $P_{red} = P_{edificio} + P_{EV} - P_{solar}$. Si supera el límite, se emite un evento \texttt{grid\_overload}.
+
+\captura[.92\linewidth]{fsm}{Máquina de estados del punto de carga (\texttt{firmware/microgrid.py})}
+
+% ================================================================ 3
+\section{Cumplimiento de requisitos}
+\begin{longtable}{@{}p{.36\linewidth}p{.6\linewidth}@{}}
+\caption{Requisito del enunciado y dónde se cumple}\\\toprule
+\textbf{Requisito} & \textbf{Implementación}\\\midrule\endhead
+Raspberry Pi Pico W + MicroPython en Wokwi & \texttt{board-pi-pico-w}, MicroPython 1.28; circuito en \texttt{firmware/diagram.json} (Sección~\ref{sec:hw})\\
+Al menos 3 sensores y 3 actuadores & 4 sensores (LDR, potenciómetro, DHT22, HC-SR04) + 2 pulsadores; 5 actuadores (relé, servo, LED RGB, buzzer, LCD)\\
+Conexión en breadboard & Pico W insertada en la breadboard completa; todos los componentes van a la breadboard y a sus rieles de alimentación\\
+Código modular & 11 módulos: lógica pura (\texttt{microgrid}), \texttt{sensors}, \texttt{actuators}, \texttt{storage}, \texttt{clock}, \texttt{net}, \texttt{mqtt\_client}, \texttt{lcd\_i2c}, \texttt{app}, \texttt{config}, \texttt{main}\\
+Programación por eventos: interrupciones de hardware & \texttt{Pin.irq} en GP18 y GP19 con antirrebote, que se pasan a \texttt{asyncio.ThreadSafeFlag}\\
+Temporizadores asíncronos & \texttt{machine.Timer} periódico a 1\,Hz que despierta el ciclo de control, más tareas \texttt{asyncio} (red, LED, buzzer, latido)\\
+GPIO con las librerías adecuadas & \texttt{machine.Pin}, \texttt{ADC}, \texttt{PWM}, \texttt{I2C}, \texttt{Timer}, \texttt{time\_pulse\_us}, \texttt{dht}\\
+Cliente MQTT en el dispositivo & Cliente MQTT 3.1.1 propio con QoS 1, Last Will, keep-alive y reconexión (\texttt{mqtt\_client.py}); broker HiveMQ\\
+Base de datos SQLite & \texttt{sql/schema.sql}: 5 tablas y 2 vistas; inserción idempotente (\texttt{INSERT OR IGNORE})\\
+Lecturas con timestamp, eventos y comandos & Tablas \texttt{lecturas}, \texttt{eventos}, \texttt{comandos} (con estado y latencia del ACK) y \texttt{sesiones\_carga}\\
+Consultas de históricos & \texttt{sql/consultas.sql} (13 consultas), CLI \texttt{backend.cli}, API \texttt{/api/historico}\\
+Almacenamiento local con timestamps atómicos & Flash de la Pico W: CSV rotativo, JSONL de eventos, cola offline y \texttt{estado.json} con escritura atómica (temporal + \texttt{rename}). Cada registro lleva \texttt{seq} y \texttt{ts\_ms} tomados en un solo paso\\
+Plataforma en la nube & ThingSpeak: canal de 8 campos y dashboard\\
+Comandos desde la nube & ThingSpeak TalkBack $\rightarrow$ backend $\rightarrow$ MQTT \texttt{cmd} $\rightarrow$ nodo $\rightarrow$ \texttt{ack}\\
+Repositorio con README, requirements y SQL & \texttt{README.md}, \texttt{requirements.txt}, \texttt{requirements-dev.txt}, \texttt{sql/}\\
+Diagrama de arquitectura y capturas & Figuras~\ref{fig:arquitectura}, \ref{fig:flujo_datos} y Sección~\ref{sec:demo}\\
+ZIP generado por Wokwi & \texttt{entregables/Wokwi\_EV\_SmartCharge\_PicoW.zip} (descargado con \emph{SAVE $\rightarrow$ Download project ZIP})\\\bottomrule
+\end{longtable}
+
+% ================================================================ 4
+\section{Arquitectura IoT}
+La solución tiene cuatro capas (Figura~\ref{fig:arquitectura}):
+\begin{enumerate}
+  \item \textbf{Dispositivo.} La Pico W lee los sensores, decide y actúa por su cuenta, sin depender de la red. Esto da seguridad: un E-STOP o una sobretemperatura se atienden aunque no haya Internet.
+  \item \textbf{Comunicación.} El Wi-Fi de Wokwi da salida a Internet y el broker MQTT de HiveMQ desacopla el nodo de los consumidores.
+  \item \textbf{Servidor.} Un servicio Python asíncrono persiste en SQLite, valida y audita los comandos, y ofrece un panel web y una CLI.
+  \item \textbf{Nube.} ThingSpeak muestra el dashboard público y actúa como cola de órdenes (TalkBack) para el operador o la distribuidora.
+\end{enumerate}
+
+\captura{arquitectura}{Arquitectura IoT de EV SmartCharge}
+
+\subsection{Flujo de datos}
+La Figura~\ref{fig:flujo_datos} muestra tres flujos:
+\begin{enumerate}[label=\Alph*.]
+  \item \textbf{Telemetría.} El Timer despierta el ciclo de control, se leen los sensores, se actualiza la FSM y se publica la telemetría. El backend la inserta en SQLite y la sube a ThingSpeak.
+  \item \textbf{Comando remoto.} Un comando escrito en TalkBack o en el panel se valida, se registra, se publica con QoS 1, el nodo lo ejecuta y responde con \texttt{ack}, y se guarda la latencia.
+  \item \textbf{Interrupción.} La ISR del E-STOP solo anota el evento. Una tarea abre el relé, pasa a FAULT y publica un evento \texttt{critical}.
+\end{enumerate}
+
+\captura{flujo_datos}{Diagrama de flujo de datos}
+
+% ================================================================ 5
+\section{Hardware y cableado en breadboard}\label{sec:hw}
+La Pico W está insertada en la breadboard completa de Wokwi, rotada, entre las columnas 22 y 41. Los pines GP0--GP15 quedan en la fila \emph{h} y GP16--VBUS en la fila \emph{c}.
+
+El cableado sigue un esquema fijo para que se pueda leer de un vistazo:
+\begin{itemize}
+  \item los sensores y los pulsadores están arriba de la breadboard;
+  \item los actuadores están abajo;
+  \item cada señal sale de la columna de su pin y viaja por un carril horizontal propio, sin cruzarse con las demás;
+  \item la alimentación usa los rieles: \textcolor{cRoj}{rojo} para 3V3 arriba y VBUS (5\,V) abajo, y negro para GND.
+\end{itemize}
+
+\begin{table}[H]\centering\small
+\caption{Código de colores del cableado}
+\begin{tabular}{@{}ll@{}}\toprule
+\textbf{Color} & \textbf{Uso}\\\midrule
+Rojo & alimentación (3V3 en el riel superior, VBUS 5\,V en el inferior)\\
+Negro & GND (rieles negativos)\\
+Verde / azul / naranja / morado & señales: cada componente tiene un color propio\\
+Amarillo y cian & bus I\textsuperscript{2}C (SDA y SCL) del LCD\\\bottomrule
+\end{tabular}\end{table}
+
+\captura{wokwi_00_circuito_breadboard}{Circuito completo en Wokwi: Pico W en breadboard, sensores arriba y actuadores abajo}
+
+El diagrama se genera con \texttt{scripts/generar\_diagrama.py}. Este script mide en el propio Wokwi la posición real de cada pin de cada componente y calcula las rutas de los cables. Así se evitan cruces y se puede regenerar el circuito si se mueve un componente.
+
+% ================================================================ 6
+\section{Firmware (MicroPython)}
+\subsection{Organización modular}
+\begin{table}[H]\centering\small
+\begin{tabularx}{\linewidth}{@{}lX@{}}\toprule
+\textbf{Módulo} & \textbf{Responsabilidad}\\\midrule
+\texttt{main.py} & Conecta el Wi-Fi antes de iniciar los periféricos y arranca \texttt{asyncio}. Ante un error deja los actuadores en estado seguro y reinicia\\
+\texttt{app.py} & Orquestador: ISR, Timer, tareas, publicación, comandos y cola offline\\
+\texttt{microgrid.py} & Lógica pura y comprobable en PC: balance de potencia, FSM y energía de la sesión\\
+\texttt{sensors.py} & Clases \texttt{SolarSensor}, \texttt{LoadSensor}, \texttt{ClimateSensor} y \texttt{VehicleSensor}\\
+\texttt{actuators.py} & Clases \texttt{Contactor}, \texttt{ConnectorLock}, \texttt{StatusLed}, \texttt{Buzzer} y \texttt{Display}\\
+\texttt{storage.py} & Registro local en la flash: CSV, JSONL, cola de reenvío y estado atómico\\
+\texttt{clock.py} & Reloj en ms: NTP, o la cabecera HTTP \texttt{Date} si el UDP está bloqueado\\
+\texttt{net.py}, \texttt{mqtt\_client.py} & Wi-Fi con reintentos y cliente MQTT 3.1.1\\
+\texttt{config.py} & Pines, tópicos, umbrales y tiempos en un solo lugar\\\bottomrule
+\end{tabularx}\end{table}
+
+\subsection{Programación orientada a eventos}
+Las ISR hacen lo mínimo: descartan los rebotes, anotan el evento y activan un \texttt{ThreadSafeFlag}. El trabajo real se hace fuera de la interrupción, en una tarea \texttt{asyncio}.
+
+\lstinputlisting[language=Python, firstline=100, lastline=118, firstnumber=100, caption={ISR de los pulsadores y callback del Timer (\texttt{app.py})}]{../../firmware/app.py}
+
+\lstinputlisting[language=Python, firstline=427, lastline=438, firstnumber=427, caption={Arranque: Timer de hardware a 1\,Hz y tareas concurrentes}]{../../firmware/app.py}
+
+\subsection{Algoritmo de potencia}
+\lstinputlisting[language=Python, firstline=73, lastline=99, firstnumber=73, caption={\texttt{power\_budget} en \texttt{microgrid.py}}]{../../firmware/microgrid.py}
+
+\subsection{Almacenamiento local y marcas de tiempo atómicas}
+Cada mensaje recibe \texttt{seq} (un contador persistente) y \texttt{ts\_ms} (milisegundos UNIX como entero) en un único paso (\texttt{\_stamp}). El entero evita perder precisión, porque los \texttt{float} de MicroPython son de 32 bits.
+
+En la flash se guardan cuatro archivos:
+\begin{itemize}
+  \item \texttt{/data/lecturas.csv}: una lectura cada 10\,s, con rotación por tamaño.
+  \item \texttt{/data/eventos.jsonl}: el registro de eventos.
+  \item \texttt{/data/pendientes.jsonl}: los mensajes que no se pudieron publicar. Se reenvían al reconectar y el backend los descarta si están repetidos gracias a \texttt{UNIQUE(dispositivo, seq, ts\_nodo)}.
+  \item \texttt{/data/estado.json}: contadores y energía acumulada. Se escribe primero en un temporal y luego se hace \texttt{os.rename}, que es atómico, para que nunca quede un archivo a medias.
+\end{itemize}
+
+% ================================================================ 7
+\section{Comunicación MQTT}
+\begin{table}[H]\centering\small
+\caption{Tópicos (prefijo \texttt{ds8/evcharge/ev01/})}
+\begin{tabular}{@{}llll@{}}\toprule
+\textbf{Tópico} & \textbf{Sentido} & \textbf{QoS} & \textbf{Contenido}\\\midrule
+\texttt{telemetry} & nodo $\rightarrow$ backend & 0 & potencias, temperatura, estado, energía (cada 5\,s)\\
+\texttt{events} & nodo $\rightarrow$ backend & 1 & estado, E-STOP, fallas, sobrecarga, fin de sesión\\
+\texttt{status} & nodo $\rightarrow$ backend & 1, retenido & \texttt{online} / \texttt{offline} (Last Will)\\
+\texttt{ack} & nodo $\rightarrow$ backend & 1 & resultado de cada comando\\
+\texttt{history} & nodo $\rightarrow$ backend & 1 & lecturas guardadas en la flash\\
+\texttt{cmd} & backend $\rightarrow$ nodo & 1 & \texttt{\{id, cmd, args, source\}}\\\bottomrule
+\end{tabular}\end{table}
+
+\begin{lstlisting}[language=json, numbers=none, caption={Ejemplo de mensaje \texttt{telemetry}}]
+{"v":1, "device":"ev01", "seq":412, "ts_ms":1795884288000, "iso":"2026-11-28T16:44:48.000Z",
+ "synced":true, "pv_kw":4.87, "load_kw":1.02, "charge_kw":3.85, "grid_kw":0.0,
+ "temp_c":31.0, "hum_pct":45.0, "dist_cm":35.5, "vehicle":true, "state":"CHARGING",
+ "state_code":2, "mode":"eco", "session_kwh":0.214, "grid_limit_kw":9.0, "overload":false}
+\end{lstlisting}
+
+\textbf{Comandos admitidos} (lista blanca, validada en el backend y otra vez en el nodo):
+\begin{itemize}
+  \item \texttt{start}, \texttt{stop}, \texttt{reset}, \texttt{estop}, \texttt{ping}
+  \item \texttt{set\_mode:eco|normal|fast}
+  \item \texttt{set\_limit:<kW>}
+  \item \texttt{demand\_response:<kW>|off}
+  \item \texttt{history:<n>}
+  \item \texttt{mute:on|off}
+\end{itemize}
+
+Cada comando tiene un \texttt{id}. Si el nodo no responde en 8\,s, el backend lo marca como \texttt{TIMEOUT}.
+
+% ================================================================ 8
+\section{Backend y base de datos SQLite}
+El backend (\texttt{backend/}) es un único proceso \texttt{asyncio} con estas partes:
+\begin{itemize}
+  \item un puente \texttt{paho-mqtt}, cuyo hilo entrega los mensajes a una cola \texttt{asyncio};
+  \item un procesador que guarda en SQLite y difunde por SSE;
+  \item el servicio de comandos;
+  \item las tareas de subida a ThingSpeak y de consulta de TalkBack;
+  \item un servidor \texttt{aiohttp} con la API REST y el panel web.
+\end{itemize}
+
+\captura[.85\linewidth]{modelo_datos}{Modelo de datos (\texttt{sql/schema.sql})}
+
+\subsection{Consultas de históricos}
+\texttt{sql/consultas.sql} incluye 13 consultas. Las principales son:
+\begin{itemize}
+  \item las últimas lecturas;
+  \item las estadísticas de 24\,h;
+  \item la energía por hora (vista \texttt{v\_energia\_horaria});
+  \item el tiempo en cada estado;
+  \item los eventos críticos;
+  \item la auditoría y la latencia de los comandos;
+  \item las sesiones con su energía y costo;
+  \item los episodios de sobrecarga;
+  \item el porcentaje de la energía del VE que cubrió el sol;
+  \item las lecturas reenviadas tras una desconexión.
+\end{itemize}
+Las mismas consultas están disponibles en la CLI.
+
+\captura{historico_potencias}{Histórico de potencias guardado en SQLite durante la demo, con los eventos marcados}
+\captura[.95\linewidth]{cli_eventos}{CLI: eventos registrados}
+\captura[.95\linewidth]{cli_comandos}{CLI: auditoría de comandos con su estado y latencia de ACK}
+\captura[.8\linewidth]{cli_sesiones}{CLI: sesiones de carga}
+\captura[.8\linewidth]{cli_estadisticas}{CLI: estadísticas de las últimas 24\,h}
+
+% ================================================================ 9
+\section{Configuración de la nube (ThingSpeak)}\label{sec:nube}
+\begin{enumerate}
+  \item Iniciar sesión en \url{https://thingspeak.mathworks.com} con una cuenta MathWorks.
+  \item \emph{Channels $\rightarrow$ New Channel}: nombre \emph{EV SmartCharge} y 8 campos:
+    \begin{enumerate}
+      \item Solar kW
+      \item Edificio kW
+      \item EV kW
+      \item Red kW
+      \item Temp °C
+      \item Energía sesión kWh
+      \item Estado
+      \item Límite red kW
+    \end{enumerate}
+  \item En \emph{API Keys}, copiar el \emph{Channel ID}, la \emph{Write API Key} y la \emph{Read API Key} en \texttt{.env}: \path{THINGSPEAK_CHANNEL}, \path{THINGSPEAK_WRITE_KEY} y \path{THINGSPEAK_READ_KEY}.
+  \item \emph{Apps $\rightarrow$ TalkBack $\rightarrow$ New TalkBack}: nombre \emph{EV SmartCharge comandos}. Copiar el \emph{TalkBack ID} y la \emph{API Key} en \path{THINGSPEAK_TALKBACK_ID} y \path{THINGSPEAK_TALKBACK_KEY}.
+  \item Reiniciar el backend. Cada 16\,s sube la última lectura con \texttt{POST /update.json}, porque el plan gratuito admite una actualización cada 15\,s. Cada 10\,s consulta \path{/talkbacks/<id>/commands/execute.json}.
+  \item Para enviar un comando desde la nube: en el TalkBack, \emph{Add a new command}, por ejemplo \texttt{set\_mode:eco}. El backend lo toma, lo valida, lo publica en \texttt{cmd} y registra el ACK con origen \texttt{thingspeak}.
+\end{enumerate}
+
+\begin{nota}[title=Seguridad]
+Las claves solo están en \texttt{.env}, que no se sube al repositorio (\texttt{.gitignore}). En el repositorio queda \texttt{.env.example} con los campos vacíos.
+\end{nota}
+
+\captura{thingspeak_01_canal}{Canal de ThingSpeak: dashboard en tiempo real con los 8 campos}
+\captura{wokwi_10_comando_talkback}{Comando \texttt{set\_limit:7.5} escrito en ThingSpeak TalkBack: el nodo lo recibe por MQTT (origen \texttt{thingspeak}) y confirma con ACK}
+\captura{panel_07_comando_nube}{Panel: auditoría del comando llegado desde la nube con su latencia}
+
+% ================================================================ 10
+\section{Pruebas}
+\begin{itemize}
+  \item \textbf{Pruebas automáticas.} Hay 22 pruebas con \texttt{pytest}:
+    \begin{itemize}
+      \item el balance de potencia en cada modo;
+      \item la reducción de potencia por temperatura;
+      \item las transiciones de la FSM: pausa, falla, E-STOP y restablecimiento;
+      \item la energía de la sesión;
+      \item el analizador de comandos de TalkBack;
+      \item la lista blanca;
+      \item el flujo comando $\rightarrow$ ACK $\rightarrow$ base de datos;
+      \item la idempotencia de las lecturas reenviadas.
+    \end{itemize}
+  \item \textbf{Prueba de integración en Wokwi.} \texttt{scripts/demo\_wokwi.py} maneja la simulación real: mueve los deslizadores de los sensores, pulsa los botones y envía comandos por la API. Va tomando las capturas de la Sección~\ref{sec:demo}.
+\end{itemize}
+
+\begin{lstlisting}[numbers=none]
+> python -m pytest -q
+......................                                                   [100%]
+22 passed
+\end{lstlisting}
+
+% ================================================================ 11
+\section{Demostración}\label{sec:demo}
+Cada captura corresponde a un paso del guion de la demo. Las de Wokwi muestran el circuito y el monitor serie. Las del panel muestran lo que recibió el backend en ese momento.
+
+\captura{wokwi_01_arranque_conectado}{Arranque: Wi-Fi, reloj sincronizado y MQTT conectado; vehículo detectado (CONNECTED, LED cian)}
+\captura{wokwi_02_cargando}{Pulsador SESIÓN (IRQ): comienza la carga, el relé se cierra y el servo traba el conector}
+\captura{panel_01_cargando}{Panel web en vivo durante la carga}
+\captura{wokwi_03_limitado_por_red}{Día nublado con el edificio cargado: la potencia del VE queda limitada por el margen de la red}
+\captura{wokwi_04_sobrecarga_pausa}{Noche con demanda máxima: el margen cae por debajo de 1.4\,kW y la sesión se pausa (LED ámbar)}
+\captura{panel_02_sobrecarga}{Panel: evento de sobrecarga y pausa}
+\captura{wokwi_05_carga_solar_eco}{Modo eco a pleno sol: el VE carga solo con el excedente fotovoltaico}
+\captura{panel_03_modo_eco_solar}{Panel: carga solar en modo eco}
+\captura{wokwi_06_respuesta_demanda}{Respuesta a la demanda: la distribuidora limita el cargador a 2\,kW}
+\captura{panel_04_respuesta_demanda}{Panel: respuesta a la demanda activa}
+\captura{wokwi_07_falla_temperatura}{Sobretemperatura (62\,°C): FAULT, relé abierto y sirena}
+\captura{wokwi_08_estop}{Parada de emergencia por interrupción de hardware}
+\captura{panel_05_falla_estop}{Panel: eventos críticos y auditoría de comandos}
+\captura{wokwi_09_plaza_libre}{El vehículo se retira: la plaza vuelve a AVAILABLE}
+\captura{panel_06_final}{Panel al final de la demo}
+
+% ================================================================ 12
+\section{Instalación y uso}
+\begin{enumerate}
+  \item \textbf{Wokwi en el navegador.} Abrir \url{https://wokwi.com/projects/new/micropython-pi-pico-w}, subir los \texttt{.py} de \texttt{firmware/}, reemplazar \texttt{diagram.json} y pulsar Play. También se puede importar el ZIP de \texttt{entregables/}.
+  \item \textbf{Wokwi en VS Code.} Con la extensión \emph{Wokwi Simulator}:
+    \begin{enumerate}
+      \item Abrir la carpeta \texttt{firmware/}. Ahí están \texttt{wokwi.toml}, \texttt{diagram.json} y el firmware \path{RPI_PICO_W-20260406-v1.28.0.uf2}.
+      \item Ejecutar \emph{F1 $\rightarrow$ Wokwi: Start Simulator}.
+      \item Con la simulación visible, ejecutar \texttt{subir\_a\_wokwi.bat}. Este copia los 11 módulos con \texttt{mpremote} por el puerto RFC2217 4000 y reinicia la Pico W.
+    \end{enumerate}
+  \item \textbf{Backend.}
+\begin{lstlisting}[numbers=none]
+python -m venv .venv
+.venv\Scripts\pip install -r requirements.txt
+copy .env.example .env
+.venv\Scripts\python -m backend.main      # panel en http://127.0.0.1:8000
+\end{lstlisting}
+  \item \textbf{Históricos.} \texttt{python -m backend.cli eventos}, o bien \path{sqlite3 data/evcharge.db < sql/consultas.sql}.
+  \item \textbf{Documentación.} \texttt{python scripts/compilar\_docs.py}.
+\end{enumerate}
+
+% ================================================================ 13
+\section{Conclusiones}
+\begin{itemize}
+  \item La lógica de seguridad se ejecuta en el borde: ni el E-STOP ni la falla térmica dependen de la red. La nube agrega supervisión, histórico y control remoto sin quedar en el camino crítico.
+  \item Separar ISR, Timer y tareas \texttt{asyncio} mantiene la interrupción en microsegundos. Las operaciones lentas (red, LCD, flash) no bloquean el control.
+  \item Juntar \texttt{seq} con \texttt{ts\_ms} y la restricción \texttt{UNIQUE} hace que el reenvío tras una desconexión sea seguro: no se pierden datos y no se duplican.
+  \item Auditar cada comando con su ACK y su latencia permite saber qué se ordenó, desde dónde y si el equipo lo cumplió, algo indispensable en infraestructura eléctrica.
+  \item El modelo de la microrred, que incluye el límite de acometida, el excedente solar y la respuesta a la demanda, muestra cómo un cargador inteligente aprovecha la energía renovable y evita sobrecargar la red sin ampliar la instalación.
+\end{itemize}
+
+% ================================================================ anexos
+\appendix
+\section{Código: lógica de la microrred}
+\lstinputlisting[language=Python]{../../firmware/microgrid.py}
+\section{Código: aplicación orientada a eventos}
+\lstinputlisting[language=Python]{../../firmware/app.py}
+\section{Código: almacenamiento local}
+\lstinputlisting[language=Python]{../../firmware/storage.py}
+\section{Esquema SQL}
+\lstinputlisting[language=SQL]{../../sql/schema.sql}
+\section{Consultas de históricos}
+\lstinputlisting[language=SQL]{../../sql/consultas.sql}
+\end{document}

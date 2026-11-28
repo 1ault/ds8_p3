@@ -1,0 +1,37 @@
+\documentclass[tikz,border=8pt]{standalone}
+\usepackage[T1]{fontenc}\usepackage{lmodern}\renewcommand{\familydefault}{\sfdefault}
+\input{estilo.tex}
+\usetikzlibrary{automata}
+\definecolor{sAv}{HTML}{1A7F37}\definecolor{sCo}{HTML}{0598BC}\definecolor{sCh}{HTML}{1F6FEB}
+\definecolor{sPa}{HTML}{BF8700}\definecolor{sFa}{HTML}{CF222E}
+\begin{document}
+\begin{tikzpicture}[
+  est/.style={draw=#1, fill=#1!10, line width=1.1pt, rounded corners=6pt, minimum width=30mm,
+              minimum height=13mm, align=center, font=\small},
+  tr/.style={->, line width=0.9pt, draw=cGris},
+  lab/.style={font=\scriptsize, fill=white, inner sep=1.5pt, align=center}]
+\node[est=sAv] (av) at (0,0) {\textbf{AVAILABLE}\\\scriptsize LED verde · relé abierto};
+\node[est=sCo] (co) at (6,0) {\textbf{CONNECTED}\\\scriptsize LED cian · conector libre};
+\node[est=sCh] (ch) at (12,0) {\textbf{CHARGING}\\\scriptsize LED azul · relé cerrado\\\scriptsize conector trabado};
+\node[est=sPa] (pa) at (12,-5) {\textbf{PAUSED}\\\scriptsize LED ámbar · relé abierto\\\scriptsize conector trabado};
+\node[est=sFa] (fa) at (3,-5) {\textbf{FAULT}\\\scriptsize LED rojo · sirena\\\scriptsize relé abierto};
+
+\draw[tr] ([yshift=2mm]av.east) -- node[lab,above]{sonar $<$ 60 cm} ([yshift=2mm]co.west);
+\draw[tr] ([yshift=-2mm]co.west) -- node[lab,below]{vehículo se retira} ([yshift=-2mm]av.east);
+\draw[tr] ([yshift=2mm]co.east) -- node[lab,above]{pulsador SESIÓN (IRQ)\\o comando \texttt{start}} ([yshift=2mm]ch.west);
+\draw[tr] ([yshift=-2mm]ch.west) -- node[lab,below]{\texttt{stop} / pulsador /\\vehículo retirado} ([yshift=-2mm]co.east);
+\draw[tr] ([xshift=-3mm]ch.south) -- node[lab,left]{potencia disponible\\$<$ 1.4 kW (6 A)} ([xshift=-3mm]pa.north);
+\draw[tr] ([xshift=3mm]pa.north) -- node[lab,right]{potencia\\$\geq$ 1.4 kW} ([xshift=3mm]ch.south);
+\draw[tr] (ch.south west) to[bend left=8] node[lab,pos=.45]{E-STOP (IRQ)\\T $\geq$ 55 °C} (fa.north east);
+\draw[tr] (pa.west) -- node[lab,below]{E-STOP / T $\geq$ 55 °C} (fa.east);
+\draw[tr] (co.south) to[bend left=10] node[lab,pos=.6,right]{E-STOP} (fa.north);
+\draw[tr] (fa.north west) to[bend left=12] node[lab,left]{\texttt{reset} / SESIÓN\\(si T $<$ 55 °C)\\$\rightarrow$ CONNECTED si\\hay vehículo} (av.south);
+
+\node[draw=cGris, rounded corners, font=\scriptsize, align=left, anchor=north west, fill=cGris!5] at (-1.6,-7.3) {%
+\textbf{Potencia del cargador en CHARGING} (\texttt{power\_budget}):\\
+\quad normal: $\min(P_{red,lim} + P_{solar} - P_{edificio},\; 7.4\,\mathrm{kW})$\qquad
+eco: $\min(P_{solar} - P_{edificio},\; 7.4)$\qquad fast: ignora la respuesta a la demanda\\
+\quad respuesta a la demanda: tope \texttt{dr\_limit\_kw}\qquad T $\geq$ 40 °C: tope al 50 \%\qquad
+red: $P_{red} = P_{edificio} + P_{EV} - P_{solar}$ (sobrecarga si $>$ límite)};
+\end{tikzpicture}
+\end{document}

@@ -1,0 +1,8 @@
+# Wokwi para VS Code (extension "Wokwi Simulator")
+# Firmware de MicroPython para Raspberry Pi Pico W (el mismo 1.28 de wokwi.com).
+# Descarga: https://micropython.org/download/RPI_PICO_W/
+[wokwi]
+version = 1
+firmware = "RPI_PICO_W-20260406-v1.28.0.uf2"
+elf = "RPI_PICO_W-20260406-v1.28.0.uf2"
+rfc2217ServerPort = 4000

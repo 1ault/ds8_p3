@@ -1,0 +1,30 @@
+\documentclass[tikz,border=8pt]{standalone}
+\usepackage[T1]{fontenc}\usepackage{lmodern}\renewcommand{\familydefault}{\sfdefault}
+\input{estilo.tex}
+\usetikzlibrary{shapes.multipart}
+\begin{document}
+\begin{tikzpicture}[
+  tabla/.style={rectangle split, rectangle split parts=2, draw=cSrv, line width=0.9pt,
+    rounded corners=3pt, rectangle split part fill={cSrv!20,white}, font=\scriptsize\ttfamily,
+    align=left, text width=44mm, inner sep=4pt},
+  rel/.style={-{Stealth}, line width=0.8pt, draw=cGris}]
+\node[tabla] (dis) at (0,0) {\textbf{\normalsize dispositivos}\nodepart{two}
+\underline{id} TEXT PK\\ firmware, ip TEXT\\ online INTEGER\\ ultimo\_visto REAL\\ arranques INTEGER};
+\node[tabla, right=18mm of dis] (lec) {\textbf{\normalsize lecturas}\nodepart{two}
+\underline{id} INTEGER PK\\ dispositivo $\rightarrow$ dispositivos.id\\ seq, ts\_nodo, ts\_iso, ts\_recepcion\\ sincronizado\\
+pv\_kw, carga\_kw, ev\_kw, red\_kw\\ temp\_c, hum\_pct, dist\_cm, vehiculo\\ estado, sesion, sesion\_kwh, total\_kwh\\ modo, limite\_kw, sobrecarga, rele, bloqueado\\
+UNIQUE(dispositivo, seq, ts\_nodo)};
+\node[tabla, below=10mm of dis] (eve) {\textbf{\normalsize eventos}\nodepart{two}
+\underline{id} INTEGER PK\\ dispositivo, seq, ts\_nodo, ts\_iso\\ ts\_recepcion\\ tipo, nivel, datos (JSON)\\ UNIQUE(dispositivo, seq, tipo, ts\_nodo)};
+\node[tabla, below=10mm of lec] (cmd) {\textbf{\normalsize comandos}\nodepart{two}
+\underline{id} TEXT PK (uuid)\\ dispositivo, comando, argumentos\\ origen (panel | cli | thingspeak)\\ ts\_envio, ts\_ack\\ estado (ENVIADO | OK | RECHAZADO | TIMEOUT)\\ resultado (JSON), latencia\_ms};
+\node[tabla, below=10mm of eve] (ses) {\textbf{\normalsize sesiones\_carga}\nodepart{two}
+\underline{id} INTEGER PK\\ dispositivo, sesion, ts\_fin\\ energia\_kwh, duracion\_s\\ costo\_usd, motivo};
+\node[tabla, below=10mm of cmd, rectangle split part fill={cNet!20,white}, draw=cNet] (vis) {\textbf{\normalsize vistas}\nodepart{two}
+v\_ultima\_lectura\\ v\_energia\_horaria (promedios por hora)};
+\draw[rel] (lec.west) -- node[etq,above]{N:1} (dis.east);
+\draw[rel] (eve.north) -- node[etq,right]{N:1} (dis.south);
+\draw[rel] (cmd.west) -| node[etq,pos=.25,above]{N:1} ([xshift=8mm]dis.south);
+\draw[rel, dashed] (eve.south) -- node[etq,right]{evento \texttt{session\_end}\\genera 1 fila} (ses.north);
+\end{tikzpicture}
+\end{document}

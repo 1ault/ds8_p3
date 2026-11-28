@@ -1,0 +1,7 @@
+# Herramientas de desarrollo, pruebas y documentacion
+-r requirements.txt
+pytest==9.2.0            # pruebas de la logica de microrred, MQTT y SQLite (tests/)
+websockets==17.4         # control de Chrome por CDP para la demo automatica en Wokwi (scripts/)
+pymupdf==2.2             # convierte los diagramas TikZ (PDF) a PNG
+matplotlib==3.11.2       # graficos de historicos para el informe
+mpremote==1.29.0         # subir el firmware a una Pico W fisica (opcional)

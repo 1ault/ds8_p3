@@ -1,0 +1,68 @@
+\documentclass[tikz,border=8pt]{standalone}
+\usepackage[T1]{fontenc}\usepackage{lmodern}\renewcommand{\familydefault}{\sfdefault}
+\input{estilo.tex}
+\begin{document}
+\begin{tikzpicture}[node distance=6mm and 8mm]
+% ---------------- capa de dispositivo ----------------
+\node[caja=cDev, minimum width=34mm] (s1) {DHT22\\\scriptsize temp. cargador};
+\node[caja=cDev, minimum width=34mm, below=of s1] (s2) {LDR\\\scriptsize irradiancia $\rightarrow$ kW solar};
+\node[caja=cDev, minimum width=34mm, below=of s2] (s3) {Potenciómetro\\\scriptsize demanda del edificio};
+\node[caja=cDev, minimum width=34mm, below=of s3] (s4) {HC-SR04\\\scriptsize vehículo en la plaza};
+\node[caja=cDev, minimum width=34mm, below=of s4] (s5) {Pulsadores (IRQ)\\\scriptsize E-STOP · sesión};
+
+\node[caja=cDev, minimum width=46mm, minimum height=66mm, right=14mm of s3, align=left, font=\scriptsize] (pico) {%
+\textbf{\small Raspberry Pi Pico W}\\[1pt]\textbf{MicroPython 1.28}\\[3pt]
+• ISR + \texttt{ThreadSafeFlag}\\
+• \texttt{machine.Timer} 1\,Hz\\
+• tareas \texttt{asyncio}\\
+• lógica de microrred (FSM)\\
+• registro local en flash\\
+\hphantom{•} (CSV + cola offline)\\
+• reloj NTP / HTTP (ms)\\
+• cliente MQTT 3.1.1 propio};
+
+\node[caja=cDev, minimum width=34mm, right=14mm of pico, yshift=26mm] (a1) {Relé (contactor)};
+\node[caja=cDev, minimum width=34mm, below=of a1] (a2) {Servo (bloqueo)};
+\node[caja=cDev, minimum width=34mm, below=of a2] (a3) {LED RGB (estado)};
+\node[caja=cDev, minimum width=34mm, below=of a3] (a4) {Buzzer PWM};
+\node[caja=cDev, minimum width=34mm, below=of a4] (a5) {LCD 16$\times$2 I\textsuperscript{2}C};
+
+\foreach \i in {1,...,5} \draw[flecha] (s\i.east) -- (pico.west |- s\i.east);
+\foreach \i in {1,...,5} \draw[flecha] (pico.east |- a\i.west) -- (a\i.west);
+
+\begin{scope}[on background layer]
+\node[grupo=cDev, fit=(s1)(s5)(a1)(a5)(pico), label={[titulo=cDev]above:Capa de dispositivo · Wokwi (breadboard)}] (gdev) {};
+\end{scope}
+
+% ---------------- red / broker ----------------
+\node[caja=cNet, minimum width=60mm, below=24mm of pico] (wifi) {Wi-Fi \texttt{Wokwi-GUEST} \;$\rightarrow$\; Internet};
+\node[caja=cNet, minimum width=60mm, below=7mm of wifi] (broker) {\textbf{Broker MQTT HiveMQ}\\\scriptsize\texttt{broker.hivemq.com:1883} · \texttt{ds8/evcharge/ev01/\#}};
+\draw[flecha, <->] (pico.south) -- node[etq,right,pos=.7]{TCP/IP} (wifi);
+\draw[flecha, <->] (wifi) -- (broker);
+
+% ---------------- backend ----------------
+\node[caja=cSrv, minimum width=60mm, below=12mm of broker, align=left, font=\scriptsize] (back) {%
+\textbf{\small Backend Python (asyncio)}\\[2pt]
+• puente MQTT (paho) $\rightarrow$ cola asyncio\\
+• comandos con lista blanca, ACK y TIMEOUT\\
+• API REST + panel web en vivo (SSE)\\
+• CLI de históricos};
+\node[caja=cSrv, minimum width=34mm, left=12mm of back] (db) {\textbf{SQLite}\\\scriptsize lecturas · eventos\\\scriptsize comandos · sesiones};
+\node[caja=cUser, minimum width=34mm, below=10mm of back] (panel) {Panel web local\\\scriptsize \texttt{127.0.0.1:8000}};
+\draw[flecha, <->] (broker) -- node[etq,right]{telemetry · events · ack \;/\; cmd} (back);
+\draw[flecha, <->] (back) -- node[etq,above]{SQL} (db);
+\draw[flecha, <->] (back) -- node[etq,right]{HTTP · SSE} (panel);
+
+% ---------------- nube ----------------
+\node[caja=cCloud, minimum width=40mm, right=12mm of back, align=left, font=\scriptsize] (ts) {%
+\textbf{\small ThingSpeak}\\[2pt]
+• canal: 8 campos\\
+\hphantom{•} (dashboard en tiempo real)\\
+• TalkBack: cola de\\
+\hphantom{•} comandos nube $\rightarrow$ nodo};
+\node[caja=cUser, minimum width=40mm, below=10mm of ts] (op) {Operador / distribuidora\\\scriptsize navegador};
+\draw[flecha] ([yshift=2mm]back.east) -- node[etq,above]{HTTPS\\update} ([yshift=2mm]ts.west);
+\draw[flecha] ([yshift=-4mm]ts.west) -- node[etq,below]{TalkBack\\execute} ([yshift=-4mm]back.east);
+\draw[flecha, <->] (ts) -- (op);
+\end{tikzpicture}
+\end{document}

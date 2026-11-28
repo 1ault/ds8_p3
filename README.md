@@ -1,0 +1,134 @@
+# EV SmartCharge: microrred y cargador de vehículos eléctricos con Pico W
+
+Proyecto final de **Desarrollo de Software VIII** (UTP), escenario 5: *Microred Eléctrica e Infraestructura de Carga para Vehículos Eléctricos (Smart EV Charging)*.
+
+El proyecto simula, en Wokwi y sobre una breadboard, un punto de carga de 7.4 kW que comparte la acometida de un edificio con paneles solares. Una **Raspberry Pi Pico W con MicroPython** hace lo siguiente:
+
+- mide la generación solar, la demanda del edificio, la temperatura del cargador y la presencia del vehículo;
+- decide cuánta potencia puede entregar sin sobrecargar la red;
+- envía la telemetría por **MQTT (HiveMQ)** a un backend en Python, que la guarda en **SQLite** y la publica en **ThingSpeak**;
+- recibe comandos desde la nube (TalkBack), desde el panel web o desde la CLI.
+
+![Arquitectura](docs/img/arquitectura.png)
+
+## Contenido del repositorio
+
+| Carpeta | Qué contiene |
+|---|---|
+| `firmware/` | MicroPython para la Pico W: `main.py`, `app.py` (eventos: IRQ, Timer, asyncio), `microgrid.py` (lógica y FSM), `sensors.py`, `actuators.py`, `storage.py` (registro local), `clock.py`, `mqtt_client.py`, `net.py`, `lcd_i2c.py`, `config.py`, `diagram.json` (circuito de Wokwi) |
+| `backend/` | Servicio asyncio: puente MQTT, SQLite, comandos con ACK, ThingSpeak (canal y TalkBack), API REST, panel web en vivo (SSE) y CLI de históricos |
+| `sql/` | `schema.sql` (tablas, índices y vistas) y `consultas.sql` (13 consultas de históricos) |
+| `tests/` | 22 pruebas con pytest (lógica de microrred, protocolo de comandos y almacenamiento) |
+| `docs/` | Informe LaTeX (`docs/latex/informe.pdf`), diagramas TikZ y capturas |
+| `entregables/` | ZIP del proyecto generado por Wokwi |
+| `scripts/` | Generador del circuito ordenado, demo automática en Wokwi, descarga del ZIP, figuras de históricos y compilación de la documentación |
+
+## Hardware (Wokwi + breadboard)
+
+| Tipo | Componente | GPIO | Función en la microrred |
+|---|---|---|---|
+| Sensor | DHT22 | GP28 | Temperatura del cargador (reduce la potencia a 40 °C, falla a 55 °C) |
+| Sensor | LDR (fotorresistencia) | GP26 / ADC0 | Irradiancia, convertida a generación solar (0 a 6 kW) |
+| Sensor | Potenciómetro | GP27 / ADC1 | Demanda del edificio (0 a 10 kW) |
+| Sensor | HC-SR04 | TRIG GP17, ECHO GP16 | Vehículo en la plaza (< 60 cm) |
+| Entrada (IRQ) | Pulsador rojo | GP19 | Parada de emergencia (E-STOP) |
+| Entrada (IRQ) | Pulsador verde | GP18 | Iniciar o detener la sesión; restablecer una falla |
+| Actuador | Relé + LED | GP2 | Contactor del cargador |
+| Actuador | Servo | GP3 | Bloqueo del conector |
+| Actuador | LED RGB (PWM) | GP22 / GP21 / GP20 | Estado: verde, cian, azul, ámbar, rojo |
+| Actuador | Buzzer (PWM) | GP6 | Avisos y sirena de falla |
+| Actuador | LCD 16×2 I²C | SDA GP4, SCL GP5 | Potencias, estado y energía de la sesión |
+
+![Circuito](docs/capturas/wokwi_00_circuito_breadboard.png)
+
+## Cómo ejecutarlo
+
+### 1. Simulación en Wokwi
+
+**Opción A, en el navegador (Firefox, Chrome…):**
+
+1. Abre <https://wokwi.com/projects/new/micropython-pi-pico-w>.
+2. Sube los `.py` de `firmware/` con *Upload file(s)…*.
+3. Reemplaza `diagram.json` por `firmware/diagram.json`.
+4. Pulsa ▶.
+
+También puedes importar directamente `entregables/Wokwi_EV_SmartCharge_PicoW.zip`.
+
+**Opción B, en VS Code:** instala la extensión *Wokwi Simulator*, abre la carpeta `firmware/` y ejecuta *Wokwi: Start Simulator*.
+
+La Pico W se conecta a `Wokwi-GUEST`, sincroniza el reloj y publica en `ds8/evcharge/ev01/#`.
+
+### 2. Backend, base de datos y panel
+
+```powershell
+python -m venv .venv
+.venv\Scripts\pip install -r requirements.txt
+copy .env.example .env        # y completa las claves de ThingSpeak
+.venv\Scripts\python -m backend.main
+```
+
+- El panel queda en <http://127.0.0.1:8000>.
+- La base `data/evcharge.db` se crea sola a partir de `sql/schema.sql`.
+
+### 3. Históricos desde la terminal
+
+```powershell
+.venv\Scripts\python -m backend.cli lecturas --n 20
+.venv\Scripts\python -m backend.cli eventos --nivel critical
+.venv\Scripts\python -m backend.cli sesiones
+.venv\Scripts\python -m backend.cli estadisticas --horas 24
+.venv\Scripts\python -m backend.cli enviar "set_mode:eco"
+sqlite3 data/evcharge.db < sql/consultas.sql
+```
+
+### 4. Pruebas
+
+```powershell
+.venv\Scripts\pip install -r requirements-dev.txt
+.venv\Scripts\python -m pytest -q
+```
+
+## MQTT
+
+| Tópico | Sentido | QoS | Contenido |
+|---|---|---|---|
+| `ds8/evcharge/ev01/telemetry` | nodo → backend | 0 | Cada 5 s: potencias, temperatura, estado, energía, `seq`, `ts_ms` |
+| `ds8/evcharge/ev01/events` | nodo → backend | 1 | Cambios de estado, E-STOP, fallas, sobrecarga, fin de sesión |
+| `ds8/evcharge/ev01/status` | nodo → backend | 1, retenido | `online` / `offline` (Last Will) |
+| `ds8/evcharge/ev01/ack` | nodo → backend | 1 | Resultado de cada comando (`id`, `ok`, `result`) |
+| `ds8/evcharge/ev01/history` | nodo → backend | 1 | Últimas lecturas guardadas en la flash del nodo |
+| `ds8/evcharge/ev01/cmd` | backend → nodo | 1 | `{id, cmd, args, source}` |
+
+**Comandos** (lista blanca validada en el backend y en el nodo). Se usa el mismo formato en el panel, la CLI y ThingSpeak TalkBack:
+
+- `start`, `stop`, `reset`, `estop`, `ping`
+- `set_mode:eco|normal|fast`
+- `set_limit:<kW>`
+- `demand_response:<kW>|off`
+- `history:<n>`
+- `mute:on|off`
+
+## ThingSpeak
+
+- **Canal**, con 8 campos:
+  1. Solar kW
+  2. Edificio kW
+  3. EV kW
+  4. Red kW
+  5. Temp °C
+  6. Energía de la sesión kWh
+  7. Código de estado
+  8. Límite de red kW
+- **TalkBack:** el backend consulta `execute.json` cada 10 s y reenvía el comando al nodo por MQTT. El resultado queda auditado en la tabla `comandos`.
+
+Los pasos para configurarlo están en el informe, sección *Configuración de la nube*.
+
+## Documentación
+
+El informe completo está en [`docs/latex/informe.pdf`](docs/latex/informe.pdf). Incluye la arquitectura, el flujo de datos, la máquina de estados, el modelo de datos, la configuración de la nube, las pruebas y las capturas de la demo.
+
+Para regenerarlo:
+
+```powershell
+.venv\Scripts\python scripts/compilar_docs.py
+```

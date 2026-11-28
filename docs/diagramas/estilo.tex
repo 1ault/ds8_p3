@@ -1,0 +1,17 @@
+% Estilo comun de los diagramas TikZ del proyecto
+\usetikzlibrary{arrows.meta,positioning,shapes.geometric,fit,backgrounds,calc}
+\definecolor{cDev}{HTML}{1F6FEB}
+\definecolor{cNet}{HTML}{8250DF}
+\definecolor{cSrv}{HTML}{1A7F37}
+\definecolor{cCloud}{HTML}{BF8700}
+\definecolor{cUser}{HTML}{CF222E}
+\definecolor{cGris}{HTML}{57606A}
+\tikzset{
+  >=Stealth,
+  caja/.style={draw=#1, line width=0.9pt, rounded corners=3pt, fill=#1!7,
+               align=center, font=\small, inner sep=5pt, minimum height=8mm},
+  grupo/.style={draw=#1, dashed, rounded corners=6pt, inner sep=9pt, line width=0.8pt},
+  etq/.style={font=\scriptsize\sffamily, fill=white, inner sep=1.5pt, align=center},
+  flecha/.style={->, line width=0.9pt, draw=cGris},
+  titulo/.style={font=\bfseries\small\sffamily, text=#1},
+}

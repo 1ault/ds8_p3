@@ -1,0 +1,53 @@
+\documentclass[tikz,border=8pt]{standalone}
+\usepackage[T1]{fontenc}\usepackage{lmodern}\renewcommand{\familydefault}{\sfdefault}
+\input{estilo.tex}
+\begin{document}
+\begin{tikzpicture}[
+  carril/.style={draw=#1, fill=#1!6, minimum width=27mm, minimum height=10mm, font=\bfseries\small, align=center},
+  paso/.style={draw=#1, fill=white, rounded corners=2pt, font=\scriptsize, align=center, text width=27mm, inner sep=3pt, minimum height=9mm},
+]
+\def\X{{0,34,68,102,136}}
+\node[carril=cDev] (c1) at (0,0) {Pico W};
+\node[carril=cNet] (c2) at (4.8,0) {HiveMQ};
+\node[carril=cSrv] (c3) at (9.6,0) {Backend};
+\node[carril=cSrv] (c4) at (14.4,0) {SQLite};
+\node[carril=cCloud] (c5) at (19.2,0) {ThingSpeak};
+\foreach \i in {1,...,5} \draw[cGris!50, dashed] (c\i.south) -- ++(0,-15.8);
+
+% --- A. telemetria ---
+\node[font=\bfseries\small\sffamily, anchor=west, text=cDev] at (-1.4,-1.0) {A. Lectura de sensores y telemetría (cada 1 s / 5 s)};
+\node[paso=cDev] (t1) at (0,-2.0) {Timer 1\,Hz despierta\\\texttt{\_task\_control}};
+\node[paso=cDev] (t2) at (0,-3.2) {lee 4 sensores,\\\texttt{ChargePoint.step()}};
+\node[paso=cDev] (t3) at (0,-4.4) {actuadores + LCD;\\marca \texttt{ts\_ms} + \texttt{seq}};
+\draw[flecha] (t1)--(t2); \draw[flecha] (t2)--(t3);
+\draw[flecha] (t3.east) -- node[etq,above]{PUBLISH QoS0 \texttt{telemetry}} (c2 |- 0,-4.4);
+\draw[flecha] (c2 |- 0,-4.7) -- node[etq,above]{suscripción \texttt{+/\#}} (c3 |- 0,-4.7);
+\draw[flecha] (c3 |- 0,-5.1) -- node[etq,above]{INSERT OR IGNORE} (c4 |- 0,-5.1);
+\draw[flecha] (c3 |- 0,-5.5) to[out=-20,in=200] node[etq,below,pos=.55]{POST /update (cada 20 s)} (c5 |- 0,-5.5);
+\draw[flecha, cDev] (t3.south) -- ++(0,-0.45) node[etq,below]{sin broker: cola en flash\\(se reenvía al reconectar)};
+
+% --- B. comando ---
+\node[font=\bfseries\small\sffamily, anchor=west, text=cCloud] at (-1.4,-7.3) {B. Comando desde la nube o el panel hasta el actuador};
+\node[paso=cCloud] (k1) at (19.2,-8.3) {operador escribe\\\texttt{set\_mode:eco}\\en TalkBack};
+\draw[flecha] (k1.west) -- node[etq,above]{execute.json (cada 10 s)} (c3 |- 0,-8.3);
+\node[paso=cSrv] (k2) at (9.6,-9.4) {valida (lista blanca),\\registra ENVIADO};
+\draw[flecha] (c3 |- 0,-8.6) -- (k2);
+\draw[flecha] (k2.east) -- node[etq,above,pos=.6]{INSERT comando} (c4 |- 0,-9.4);
+\draw[flecha] (k2.west) -- node[etq,above,pos=.4]{PUBLISH QoS1 \texttt{cmd}} (c2 |- 0,-9.4);
+\draw[flecha] (c2 |- 0,-9.8) -- node[etq,above]{entrega \texttt{cmd}} (c1 |- 0,-9.8);
+\node[paso=cDev] (k3) at (0,-11.0) {\texttt{execute()} aplica;\\actuadores cambian};
+\draw[flecha] (c1 |- 0,-9.8) -- (k3);
+\draw[flecha] (k3.east) -- node[etq,above]{PUBLISH QoS1 \texttt{ack}} (c2 |- 0,-11.0);
+\draw[flecha] (c2 |- 0,-11.4) -- node[etq,above]{ACK} (c3 |- 0,-11.4);
+\draw[flecha] (c3 |- 0,-11.8) -- node[etq,above]{UPDATE OK / RECHAZADO + latencia} (c4 |- 0,-11.8);
+
+% --- C. interrupcion ---
+\node[font=\bfseries\small\sffamily, anchor=west, text=cUser] at (-1.4,-12.8) {C. Interrupción de hardware (E-STOP)};
+\node[paso=cUser] (i1) at (0,-13.8) {ISR: anota y\\\texttt{flag.set()} ($<$1 ms)};
+\node[paso=cUser] (i2) at (0,-15.0) {\texttt{\_task\_irq}: abre relé,\\FAULT, sirena};
+\draw[flecha] (i1)--(i2);
+\draw[flecha] (i2.east) -- node[etq,above]{PUBLISH QoS1 \texttt{events} (critical)} (c2 |- 0,-15.0);
+\draw[flecha] (c2 |- 0,-15.3) -- node[etq,above]{evento} (c3 |- 0,-15.3);
+\draw[flecha] (c3 |- 0,-15.6) -- node[etq,above]{INSERT evento} (c4 |- 0,-15.6);
+\end{tikzpicture}
+\end{document}
