@@ -10,14 +10,16 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
+sys.path.insert(0, str(Path(__file__).parents[1]))
 from cdp import Chrome  # noqa: E402
+from backend.config import ruta_env  # noqa: E402
 
 RAIZ = Path(__file__).resolve().parents[1]
 CAPT = RAIZ / "docs" / "capturas"
 
 
 def env():
-    return dict(l.split("=", 1) for l in (RAIZ / ".env").read_text(encoding="utf-8").splitlines()
+    return dict(l.split("=", 1) for l in ruta_env().read_text(encoding="utf-8").splitlines()
                 if "=" in l and not l.startswith("#"))
 
 

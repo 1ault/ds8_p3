@@ -49,6 +49,14 @@ class Config:
         return "%s/%s/%s" % (self.topic_prefix, device or self.device_id, canal)
 
 
+def ruta_env() -> Path:
+    """.env en la raiz o, si no existe, en entregables/ (copia que va a Teams)."""
+    for ruta in (RAIZ / ".env", RAIZ / "entregables" / ".env"):
+        if ruta.exists():
+            return ruta
+    return RAIZ / ".env"
+
+
 def cargar() -> Config:
-    _cargar_env(RAIZ / ".env")
+    _cargar_env(ruta_env())
     return Config()

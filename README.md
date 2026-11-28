@@ -20,7 +20,6 @@ El proyecto simula, en Wokwi y sobre una breadboard, un punto de carga de 7.4 kW
 | `sql/` | `schema.sql` (tablas, índices y vistas) y `consultas.sql` (13 consultas de históricos) |
 | `tests/` | 22 pruebas con pytest (lógica de microrred, protocolo de comandos y almacenamiento) |
 | `docs/` | Informe LaTeX (`docs/latex/informe.pdf`), diagramas TikZ y capturas |
-| `entregables/` | ZIP del proyecto generado por Wokwi |
 | `scripts/` | Generador del circuito ordenado, demo automática en Wokwi, descarga del ZIP, figuras de históricos y compilación de la documentación |
 
 ## Hardware (Wokwi + breadboard)
@@ -52,9 +51,12 @@ El proyecto simula, en Wokwi y sobre una breadboard, un punto de carga de 7.4 kW
 3. Reemplaza `diagram.json` por `firmware/diagram.json`.
 4. Pulsa ▶.
 
-También puedes importar directamente `entregables/Wokwi_EV_SmartCharge_PicoW.zip`.
+**Opción B, en VS Code:**
 
-**Opción B, en VS Code:** instala la extensión *Wokwi Simulator*, abre la carpeta `firmware/` y ejecuta *Wokwi: Start Simulator*.
+1. Instala la extensión *Wokwi Simulator*.
+2. Descarga el firmware de MicroPython para Pico W, [`RPI_PICO_W-20260406-v1.28.0.uf2`](https://micropython.org/resources/firmware/RPI_PICO_W-20260406-v1.28.0.uf2), y guárdalo en `firmware/`. No está en el repositorio porque es un binario descargable.
+3. Abre la carpeta `firmware/` y ejecuta *Wokwi: Start Simulator*.
+4. Ejecuta `firmware/subir_a_wokwi.bat` para copiar los `.py` a la Pico simulada.
 
 La Pico W se conecta a `Wokwi-GUEST`, sincroniza el reloj y publica en `ds8/evcharge/ev01/#`.
 
@@ -69,6 +71,7 @@ copy .env.example .env        # y completa las claves de ThingSpeak
 
 - El panel queda en <http://127.0.0.1:8000>.
 - La base `data/evcharge.db` se crea sola a partir de `sql/schema.sql`.
+- El `.env` con las claves **no se publica**. El backend lo busca en la raíz y, si no está, en `entregables/.env`.
 
 ### 3. Históricos desde la terminal
 

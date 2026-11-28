@@ -1,18 +1,43 @@
-# secretos y entorno local
+# --- secretos: nunca se publican (la copia va solo a Teams en entregables/) ---
 .env
+.env.*
+!.env.example
+
+# --- entregas para Teams (ZIP de Wokwi, .env): no van a GitHub ---
+entregables/
+
+# --- material del curso y binarios descargables ---
+proyecto-final_DS8.pdf
+firmware/*.uf2
+
+# --- entorno local de Python ---
 .venv/
+venv/
 __pycache__/
 *.pyc
 .pytest_cache/
+
+# --- temporales, capturas intermedias y logs ---
 .tmp/
-# base de datos generada en ejecucion (el esquema esta en sql/)
+*.log
+
+# --- base de datos generada en ejecucion (el esquema esta en sql/) ---
 data/*.db
 data/*.db-*
-# artefactos intermedios de LaTeX
+
+# --- artefactos intermedios de LaTeX (el informe.pdf final si se publica) ---
 *.aux
-*.log
 *.out
 *.toc
 *.lof
 *.lot
+*.fls
+*.fdb_latexmk
 *.synctex.gz
+
+# --- editor / sistema ---
+.vscode/
+.idea/
+Thumbs.db
+Desktop.ini
+.DS_Store

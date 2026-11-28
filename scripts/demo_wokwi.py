@@ -22,7 +22,9 @@ import urllib.request
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
+sys.path.insert(0, str(Path(__file__).parents[1]))
 from cdp import Chrome  # noqa: E402
+from backend.config import ruta_env  # noqa: E402
 from ver_circuito import ajustar_vista  # noqa: E402
 from wokwi_sim import CAPT, TMP, Wokwi, log, preparar  # noqa: E402
 
@@ -93,7 +95,7 @@ class Demo:
 
     async def talkback(self, texto):
         """Encola un comando en ThingSpeak TalkBack (como lo haria el operador)."""
-        env = dict(l.split("=", 1) for l in (Path(__file__).parents[1] / ".env").read_text(
+        env = dict(l.split("=", 1) for l in ruta_env().read_text(
             encoding="utf-8").splitlines() if "=" in l and not l.startswith("#"))
         tid, key = env.get("THINGSPEAK_TALKBACK_ID"), env.get("THINGSPEAK_TALKBACK_KEY")
         if not tid or not key:
