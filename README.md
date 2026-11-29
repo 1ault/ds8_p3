@@ -2,7 +2,7 @@
 
 Proyecto final de **Desarrollo de Software VIII** (UTP), escenario 5: *Microred Eléctrica e Infraestructura de Carga para Vehículos Eléctricos (Smart EV Charging)*.
 
-El proyecto simula, en Wokwi y sobre una breadboard, un punto de carga de 7.4 kW que comparte la acometida de un edificio con paneles solares. Una **Raspberry Pi Pico W con MicroPython** hace lo siguiente:
+El proyecto simula, en Wokwi y sobre dos breadboards, un punto de carga de 7.4 kW que comparte la acometida de un edificio con paneles solares. Una **Raspberry Pi Pico W con MicroPython** hace lo siguiente:
 
 - mide la generación solar, la demanda del edificio, la temperatura del cargador y la presencia del vehículo;
 - decide cuánta potencia puede entregar sin sobrecargar la red;
@@ -19,8 +19,9 @@ El proyecto simula, en Wokwi y sobre una breadboard, un punto de carga de 7.4 kW
 | `backend/` | Servicio asyncio: puente MQTT, SQLite, comandos con ACK, ThingSpeak (canal y TalkBack), API REST, panel web en vivo (SSE) y CLI de históricos |
 | `sql/` | `schema.sql` (tablas, índices y vistas) y `consultas.sql` (13 consultas de históricos) |
 | `tests/` | 22 pruebas con pytest (lógica de microrred, protocolo de comandos y almacenamiento) |
-| `docs/` | Informe LaTeX (`docs/latex/informe.pdf`), diagramas TikZ y capturas |
-| `scripts/` | Generador del circuito ordenado, demo automática en Wokwi, descarga del ZIP, figuras de históricos y compilación de la documentación |
+| `docs/` | Informe LaTeX (`docs/latex/informe.pdf`), diagramas TikZ, capturas y guías de instalación/circuito |
+| `scripts/` | Generador y validador del circuito, demo automática en Wokwi, descarga del ZIP, figuras de históricos y compilación de la documentación |
+| `entregables/` | Carpeta local para Teams (`.env`, ZIP de Wokwi, PDF); no se versiona salvo su `README.md` |
 
 ## Hardware (Wokwi + breadboard)
 
@@ -40,7 +41,20 @@ El proyecto simula, en Wokwi y sobre una breadboard, un punto de carga de 7.4 kW
 
 ![Circuito](docs/capturas/wokwi_00_circuito_breadboard.png)
 
+El montaje está pensado para que se lea de un vistazo: **dos breadboards de
+830 puntos**, solo la **Pico W insertada** (es la única que va girada 270°
+para que sus 40 pines entren en los agujeros) y los **16 módulos fuera**, en
+una sola fila, en su orientación por defecto y sin superponerse. Rojo = 3V3 o
+5 V, negro = GND y un color por señal. El diagrama se genera con
+[`scripts/generar_diagrama.py`](scripts/generar_diagrama.py) y se valida con
+[`scripts/validar_circuito.py`](scripts/validar_circuito.py): pines, colores,
+solapes y cables que no pasan sobre otro componente. Detalle de pines y
+reglas en [`docs/circuito.md`](docs/circuito.md).
+
 ## Cómo ejecutarlo
+
+La puesta en marcha completa (backend, Wokwi web, VS Code y ThingSpeak) está
+en [`docs/instalacion.md`](docs/instalacion.md). Resumen:
 
 ### 1. Simulación en Wokwi
 
@@ -126,7 +140,20 @@ sqlite3 data/evcharge.db < sql/consultas.sql
 
 Los pasos para configurarlo están en el informe, sección *Configuración de la nube*.
 
+## Entregables
+
+La carpeta [`entregables/`](entregables/README.md) es local y está ignorada por
+git (salvo su README). Allí van el `.env` con las claves reales de ThingSpeak,
+el ZIP de Wokwi y la copia del informe para Teams. Nunca se commitea el `.env`;
+la plantilla pública es [`.env.example`](.env.example).
+
 ## Documentación
+
+- [`docs/instalacion.md`](docs/instalacion.md): backend, Wokwi web, VS Code y ThingSpeak.
+- [`docs/circuito.md`](docs/circuito.md): disposición, pines, colores y notas de hardware real.
+- [`firmware/README_WOKWI.md`](firmware/README_WOKWI.md): importar el nodo en Wokwi web.
+- [`firmware/README_VSCODE.md`](firmware/README_VSCODE.md): extensión Wokwi y `subir_a_wokwi.bat`.
+- [`entregables/README.md`](entregables/README.md): qué se entrega y cómo regenerarlo.
 
 El informe completo está en [`docs/latex/informe.pdf`](docs/latex/informe.pdf). Incluye la arquitectura, el flujo de datos, la máquina de estados, el modelo de datos, la configuración de la nube, las pruebas y las capturas de la demo.
 

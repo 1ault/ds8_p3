@@ -4,7 +4,9 @@
 !.env.example
 
 # --- entregas para Teams (ZIP de Wokwi, .env): no van a GitHub ---
-entregables/
+# Solo se versiona el README que explica qué hay en la carpeta.
+entregables/*
+!entregables/README.md
 
 # --- material del curso y binarios descargables ---
 proyecto-final_DS8.pdf

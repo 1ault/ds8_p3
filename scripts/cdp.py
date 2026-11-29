@@ -54,7 +54,11 @@ class Chrome:
                 "--disable-background-timer-throttling",
                 "--disable-renderer-backgrounding",
                 "--disable-backgrounding-occluded-windows",
-                "--hide-scrollbars", "--mute-audio"]
+                "--hide-scrollbars", "--mute-audio",
+                # El sandbox de Chrome falla cuando el proceso se lanza desde
+                # una tarea automatizada (job object de Windows); en headless
+                # no aporta aislamiento util y evita el cierre con 0x80000003.
+                "--no-sandbox", "--disable-dev-shm-usage"]
         if self.headless:
             args.append("--headless=new")
         args.append("about:blank")
@@ -63,7 +67,8 @@ class Chrome:
         url = None
         for _ in range(100):
             try:
-                with urllib.request.urlopen("http://127.0.0.1:%d/json" % self.puerto) as r:
+                with urllib.request.urlopen("http://127.0.0.1:%d/json" % self.puerto,
+                                            timeout=1) as r:
                     tabs = [t for t in json.load(r) if t["type"] == "page"]
                     if tabs:
                         url = tabs[0]["webSocketDebuggerUrl"]

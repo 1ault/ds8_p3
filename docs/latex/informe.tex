@@ -94,7 +94,7 @@ La adopción de vehículos eléctricos (VE) traslada al edificio una carga nueva
 
 Este proyecto implementa un prototipo IoT completo de ese escenario, compuesto por:
 \begin{itemize}
-  \item un nodo de borde, una \textbf{Raspberry Pi Pico W} con MicroPython simulada en Wokwi sobre una breadboard, con 5 entradas (4 sensores y 2 pulsadores) y 5 actuadores;
+  \item un nodo de borde, una \textbf{Raspberry Pi Pico W} con MicroPython simulada en Wokwi sobre dos breadboards, con 5 entradas (4 sensores y 2 pulsadores) y 5 actuadores;
   \item la mensajería \textbf{MQTT} a través del broker público HiveMQ;
   \item un \textbf{backend en Python} que persiste en \textbf{SQLite} y expone una API, un panel web y una CLI;
   \item la plataforma en la nube \textbf{ThingSpeak}, que aporta el dashboard en tiempo real y el envío de comandos al nodo mediante TalkBack.
@@ -154,7 +154,7 @@ La potencia que se toma de la red es $P_{red} = P_{edificio} + P_{EV} - P_{solar
 \textbf{Requisito} & \textbf{Implementación}\\\midrule\endhead
 Raspberry Pi Pico W + MicroPython en Wokwi & \texttt{board-pi-pico-w}, MicroPython 1.28; circuito en \texttt{firmware/diagram.json} (Sección~\ref{sec:hw})\\
 Al menos 3 sensores y 3 actuadores & 4 sensores (LDR, potenciómetro, DHT22, HC-SR04) + 2 pulsadores; 5 actuadores (relé, servo, LED RGB, buzzer, LCD)\\
-Conexión en breadboard & Dos breadboards: Pico W, pulsadores, LED RGB con resistencias, sensores y LED de salida van insertados; cableado ortogonal sin cruces\\
+Conexión en breadboard & Dos breadboards de 830 puntos: la Pico W insertada y los 16 módulos fuera, en fila y sin girar; cableado ortogonal por colores y sin cables sobre componentes\\
 Código modular & 11 módulos: lógica pura (\texttt{microgrid}), \texttt{sensors}, \texttt{actuators}, \texttt{storage}, \texttt{clock}, \texttt{net}, \texttt{mqtt\_client}, \texttt{lcd\_i2c}, \texttt{app}, \texttt{config}, \texttt{main}\\
 Programación por eventos: interrupciones de hardware & \texttt{Pin.irq} en GP18 y GP19 con antirrebote, que se pasan a \texttt{asyncio.ThreadSafeFlag}\\
 Temporizadores asíncronos & \texttt{machine.Timer} periódico a 1\,Hz que despierta el ciclo de control, más tareas \texttt{asyncio} (red, LED, buzzer, latido)\\
@@ -195,43 +195,33 @@ La Figura~\ref{fig:flujo_datos} muestra tres flujos:
 
 % ================================================================ 5
 \section{Hardware y cableado en breadboard}\label{sec:hw}
-El montaje usa \textbf{dos breadboards}, y los componentes van \emph{insertados} como en un protoboard real:
+El montaje usa \textbf{dos breadboards de 830 puntos} colocadas lado a lado. La única pieza insertada es la Pico W; los 16 módulos van \emph{fuera}, en el espacio libre, en una sola fila horizontal y en su orientación por defecto (sin girarlos), para que el circuito se lea de un vistazo y para evitar los problemas de Wokwi al rotar partes.
 \begin{itemize}
-  \item \textbf{Placa superior (entradas y señalización).}
-    \begin{itemize}
-      \item DHT22, potenciómetro, módulo LDR y HC-SR04 tienen las patas en la fila \emph{f}; el cuerpo queda sobre la mitad superior.
-      \item Los pulsadores E-STOP y SESIÓN cruzan el canal central (filas \emph{c} y \emph{h}).
-      \item El LED RGB va en las filas \emph{a}/\emph{b}, con sus tres resistencias de 220\,$\Omega$ verticales cruzando el canal.
-    \end{itemize}
-  \item \textbf{Placa inferior (controlador).}
-    \begin{itemize}
-      \item La Pico W está insertada y rotada entre las columnas 22 y 41: GP0--GP15 quedan en la fila \emph{h} y GP16--VBUS en la fila \emph{c}.
-      \item A su izquierda están la resistencia y el LED amarillo de la salida EV.
-      \item Debajo están los módulos de potencia: relé, servo, LCD I\textsuperscript{2}C y buzzer.
-    \end{itemize}
+  \item \textbf{Placa izquierda (controlador).} La Pico W va insertada entre las columnas 22 y 41: GP0--GP15 quedan en la fila \emph{h} y GP16--VBUS en la fila \emph{c}. Es la única parte con \texttt{rotate} (270°), porque de otra forma sus 40 pines no entrarían en los agujeros.
+  \item \textbf{Fila superior de módulos.} De izquierda a derecha: relé, resistencia y LED de salida EV, servo, buzzer, LCD I\textsuperscript{2}C, DHT22, potenciómetro, LDR, LED RGB con sus tres resistencias, pulsadores E-STOP y SESIÓN, y HC-SR04. Ninguno se superpone ni queda sobre las placas.
+  \item \textbf{Placa derecha (paso de señales).} Los módulos que quedan sobre ella bajan a una columna propia (fila \emph{b}) y un puente sale de esa columna hacia la columna del pin de la Pico en la placa izquierda. Así las dos breadboards participan en el montaje.
 \end{itemize}
 
 El cableado sigue un esquema fijo para que se pueda leer de un vistazo:
 \begin{itemize}
-  \item Cada señal baja recta desde la columna del componente, corre por un carril horizontal propio entre las dos placas y baja recta a la columna de su pin en la Pico.
-  \item Los carriles se asignan con una búsqueda que garantiza que ningún cable se cruce con otro.
-  \item La alimentación es un cable vertical corto desde cada columna hasta el riel de abajo.
-  \item Los rieles inferiores de la placa superior se alimentan desde la placa inferior: \textcolor{cRoj}{rojo} para 3V3 y VBUS (5\,V), negro para GND.
+  \item Las señales de la fila superior bajan al mazo horizontal y entran en la fila \emph{a} de la columna de su pin en la Pico (la columna conecta \emph{a}--\emph{e} con el pin en \emph{c}).
+  \item Las señales de la fila inferior (relé, servo, LCD y buzzer) bajan por el borde izquierdo y entran por la fila \emph{j} (la columna conecta \emph{f}--\emph{j} con el pin en \emph{h}).
+  \item La alimentación va de cada pata al riel más cercano; los rieles de las dos placas están unidos. \textcolor{cRoj}{Rojo} para 3V3 y VBUS (5\,V), negro para GND.
+  \item Cada señal tiene un color propio; ningún cable pasa por encima de un módulo distinto del suyo.
 \end{itemize}
 
 \begin{table}[H]\centering\small
 \caption{Código de colores del cableado}
 \begin{tabular}{@{}ll@{}}\toprule
 \textbf{Color} & \textbf{Uso}\\\midrule
-Rojo & alimentación (3V3 en el riel superior, VBUS 5\,V en el inferior)\\
+Rojo & alimentación: 3V3 y VBUS (5\,V)\\
 Negro & GND (rieles negativos)\\
-Verde / azul / naranja / morado & señales: cada componente tiene un color propio\\
-Amarillo y cian & bus I\textsuperscript{2}C (SDA y SCL) del LCD\\\bottomrule
+Verde, morado, naranja, magenta, lima, azul, blanco, cian, violeta, dorado & señales: cada componente tiene un color propio\\\bottomrule
 \end{tabular}\end{table}
 
-\captura{wokwi_00_circuito_breadboard}{Circuito completo en Wokwi: dos breadboards con los componentes insertados y cableado sin cruces}
+\captura{wokwi_00_circuito_breadboard}{Circuito completo en Wokwi: dos breadboards, la Pico insertada y los 16 módulos fuera, en fila y sin girar}
 
-El diagrama se genera con \texttt{scripts/generar\_diagrama.py}. Este script mide en el propio Wokwi la posición real de cada pin de cada componente y calcula las rutas de los cables. Así se evitan cruces y se puede regenerar el circuito si se mueve un componente.
+El diagrama se genera con \texttt{scripts/generar\_diagrama.py} a partir de la geometría medida en Wokwi (paso 9,6, filas, rieles y patas de cada parte). \texttt{scripts/validar\_circuito.py} comprueba pines, colores, solapes y que ningún cable cruce el cuerpo de otro componente; así el circuito se puede regenerar y mantener sin editarlo a mano.
 
 % ================================================================ 6
 \section{Firmware (MicroPython)}
