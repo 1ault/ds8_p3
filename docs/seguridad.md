@@ -11,7 +11,7 @@ de lo que sería otro proyecto.
 | Tema | Estado | Decisión |
 |---|---|---|
 | Panel sin autenticación | ✅ corregido de forma opcional | Basic auth si `PANEL_PASSWORD` está definido |
-| Broker público de HiveMQ | ⚠️ solo demo | para la entrega, usar Mosquitto local o HiveMQ Cloud |
+| Broker público de HiveMQ | ✅ recomendado para el curso | `broker.hivemq.com:1883`; es el que usa `p2` y no pide cuenta |
 | Backend MQTT sin TLS | ✅ soporte agregado | `MQTT_TLS=1` + `MQTT_PORT=8883` |
 | Firmware MQTT sin TLS | ❌ pendiente | el cliente propio solo habla TCP plano; TLS es fase 2 |
 | Claves de ThingSpeak | ⚠️ rotar | si alguna estuvo en un commit o captura |
@@ -48,9 +48,24 @@ sin poner un proxy con TLS y auth delante.
 
 ---
 
-## 3. Broker privado con TLS
+## 3. Broker público (recomendado) y privado (opcional)
 
-### 3.1 Mosquitto local
+Para esta entrega se usa el **broker público de HiveMQ**:
+
+```dotenv
+MQTT_HOST=broker.hivemq.com
+MQTT_PORT=1883
+MQTT_TLS=0
+```
+
+No pide usuario ni clave, funciona desde Wokwi web y es el mismo de `p2`.
+La contra es que el tópico es público: **no publiques datos reales** y no lo
+presentes como un entorno de producción.
+
+Si más adelante se quiere cerrar, el backend ya soporta TLS y usuario; el
+firmware todavía no. Los pasos siguientes son opcionales.
+
+### 3.1 Mosquitto local (opcional)
 
 Para la demo desde **VS Code / Wokwi local**, que sí puede llegar a tu red:
 
@@ -126,8 +141,8 @@ Si el profesor pregunta, la respuesta corta es:
 
 - [ ] `PANEL_PASSWORD` definido y distinto de `admin`.
 - [ ] `WEB_HOST=127.0.0.1` (no `0.0.0.0`).
-- [ ] Broker privado o, si se usa el público, declararlo como demo.
-- [ ] `MQTT_TLS=1` y `MQTT_CA_CERT` si el broker lo soporta.
+- [ ] Broker público de HiveMQ declarado como demo (o privado si se opta por TLS).
+- [ ] `MQTT_TLS=1` y `MQTT_CA_CERT` solo si se usa un broker privado con TLS.
 - [ ] Claves de ThingSpeak rotadas y fuera de capturas/commits.
 - [ ] `.env` y `data/*.db` fuera de Git (`git status` limpio).
 - [ ] No mostrar la Write Key en la sustentación.
