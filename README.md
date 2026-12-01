@@ -78,8 +78,34 @@ ds8_p3/
 ├── requirements.txt
 ├── requirements-dev.txt
 ├── .env.example
+├── .gitignore
 └── README.md
 ```
+
+### 3.1 Qué se versiona y qué no
+
+| Ruta | ¿Va a Git? | Qué es |
+|---|---|---|
+| `.gitignore` | ✅ sí | reglas de exclusión; está en la raíz (829 bytes) |
+| `.env.example` | ✅ sí | plantilla de configuración |
+| `.env` | ❌ no | claves reales; vive en la raíz o en `entregables/.env` |
+| `entregables/*` | ❌ no, salvo su `README.md` | ZIP de Wokwi, `.env` y PDF para Teams |
+| `.venv/` | ❌ no | entorno Python local |
+| `.tmp/` | ❌ no | capturas, mediciones y respaldos temporales |
+| `data/*.db` | ❌ no | SQLite generado en ejecución |
+| `firmware/*.uf2` | ❌ no | firmware descargable de MicroPython |
+| `proyecto-final_DS8.pdf` | ❌ no | enunciado del curso |
+| `*.log` | ❌ no | logs; los `chrome_*.log` eran diagnósticos de Chrome y se borraron |
+
+> **No ves `.env`?** Es intencional: solo se versiona `.env.example`; el
+> `.env` real está en `entregables/.env` y está ignorado. **No ves
+> `.gitignore`?** Está en la raíz; en VS Code lo abres con `Ctrl+P` y
+> escribes `.gitignore`; en el Explorador de Windows puede estar oculto si
+> tienes desactivados los elementos ocultos.
+>
+> Los `chrome_*.log` eran logs temporales de cuando se diagnosticó el sandbox
+> de Chrome para automatizar Wokwi; ya se eliminaron y `*.log` evita que
+> vuelvan a Git.
 
 ---
 
