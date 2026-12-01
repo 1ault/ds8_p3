@@ -25,6 +25,11 @@ def _env(nombre, defecto=""):
     return os.environ.get(nombre, defecto)
 
 
+def _env_bool(nombre, defecto=False):
+    valor = os.environ.get(nombre, "1" if defecto else "0")
+    return valor.strip().lower() in ("1", "true", "yes", "si")
+
+
 @dataclass
 class Config:
     db_path: Path = field(default_factory=lambda: RAIZ / _env("DB_PATH", "data/evcharge.db"))
@@ -32,11 +37,15 @@ class Config:
     mqtt_port: int = field(default_factory=lambda: int(_env("MQTT_PORT", "1883")))
     mqtt_user: str = field(default_factory=lambda: _env("MQTT_USER"))
     mqtt_password: str = field(default_factory=lambda: _env("MQTT_PASSWORD"))
+    mqtt_tls: bool = field(default_factory=lambda: _env_bool("MQTT_TLS"))
+    mqtt_ca_cert: str = field(default_factory=lambda: _env("MQTT_CA_CERT"))
     topic_prefix: str = field(default_factory=lambda: _env("TOPIC_PREFIX", "ds8/evcharge"))
     device_id: str = field(default_factory=lambda: _env("DEVICE_ID", "ev01"))
     ack_timeout_s: float = field(default_factory=lambda: float(_env("ACK_TIMEOUT_S", "8")))
     web_host: str = field(default_factory=lambda: _env("WEB_HOST", "127.0.0.1"))
     web_port: int = field(default_factory=lambda: int(_env("WEB_PORT", "8000")))
+    panel_user: str = field(default_factory=lambda: _env("PANEL_USER", "admin"))
+    panel_password: str = field(default_factory=lambda: _env("PANEL_PASSWORD"))
     ts_channel: str = field(default_factory=lambda: _env("THINGSPEAK_CHANNEL"))
     ts_write_key: str = field(default_factory=lambda: _env("THINGSPEAK_WRITE_KEY"))
     ts_read_key: str = field(default_factory=lambda: _env("THINGSPEAK_READ_KEY"))
