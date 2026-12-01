@@ -292,7 +292,7 @@ tareas asíncronas activos.
 | Decisión | Por qué |
 |---|---|
 | Cliente MQTT propio en el nodo | MicroPython no trae MQTT; el cliente propio permite LWT, QoS 1 y backoff sin dependencias |
-| Lógica de microrred pura | Se prueba en CPython (22 tests) sin `machine` ni Wokwi |
+| Lógica de microrred pura | Se prueba en CPython (23 tests) sin `machine` ni Wokwi |
 | SQLite en el backend | Histórico y auditoría fuera del microcontrolador |
 | SSE en vez de WebSocket | Un solo sentido, reconexión nativa y menos dependencias |
 | Backend como intermediario | Valida comandos, audita, reintenta y desacopla la nube |

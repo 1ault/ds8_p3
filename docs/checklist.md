@@ -60,7 +60,7 @@ Verificación punto por punto del enunciado del curso
 | Criterio | Peso | Cómo se demuestra |
 |---|---|---|
 | Funcionamiento completo | 30 % | cadena sensores → FSM → actuadores → MQTT → SQLite → panel → ThingSpeak |
-| Calidad del código | 10 % | módulos de una responsabilidad, `config.py`, lógica pura, SQL parametrizado, 22 tests |
+| Calidad del código | 10 % | módulos de una responsabilidad, `config.py`, lógica pura, SQL parametrizado, 23 tests |
 | Integración | 5 % | MQTT real, SQLite, ThingSpeak, panel SSE y Wokwi |
 | Documentación | 5 % | README + este paquete + informe de 44 páginas |
 | Sustentación | **50 %** | [`guia_demo.md`](guia_demo.md) + diapositivas/video |
@@ -76,7 +76,7 @@ Verificación punto por punto del enunciado del curso
    terminar sin `KeyError`; hoy asume `relay1`.
 3. **Regenerar artefactos.** Capturas de Wokwi, ZIP de `entregables/` y
    `informe.pdf` con el mismo layout.
-4. **Pruebas.** `.venv\Scripts\python -m pytest -q` → **22 passed**.
+4. **Pruebas.** `.venv\Scripts\python -m pytest -q` → **23 passed**.
 5. **Wokwi.** Arranque con WiFi, LCD en `0x27` y telemetría.
 6. **Backend.** `python -m backend.main`, panel en <http://127.0.0.1:8000>,
    una lectura en SQLite y una consulta de históricos.
@@ -114,7 +114,7 @@ Verificación punto por punto del enunciado del curso
 
 | Comprobación | Resultado esperado |
 |---|---|
-| `pytest -q` | `22 passed` |
+| `pytest -q` | `23 passed` |
 | Wokwi | `[ev] WiFi conectado`, `LCD listo en 0x27`, `tele ...` |
 | Panel | `200 OK` y datos en vivo |
 | SQLite | lecturas, eventos y comandos con filas |

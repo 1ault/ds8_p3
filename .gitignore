@@ -22,6 +22,8 @@ __pycache__/
 # --- temporales, capturas intermedias y logs ---
 .tmp/
 *.log
+pytest-of-*/
+cdp-wokwi-*/
 
 # --- base de datos generada en ejecucion (el esquema esta en sql/) ---
 data/*.db

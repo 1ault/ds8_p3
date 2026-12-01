@@ -3,7 +3,7 @@
 [![Python](https://img.shields.io/badge/Python-3.11%2B-3776AB)](https://www.python.org/)
 [![MicroPython](https://img.shields.io/badge/MicroPython-Pico%20W-2b2728)](https://micropython.org/)
 [![Wokwi](https://img.shields.io/badge/Wokwi-simulaci%C3%B3n-orange)](https://wokwi.com/)
-[![pruebas](https://img.shields.io/badge/pytest-22%20passed-brightgreen)](tests/)
+[![pruebas](https://img.shields.io/badge/pytest-23%20passed-brightgreen)](tests/)
 
 **Proyecto final de Desarrollo de Software VIII (UTP)** — escenario 5:
 *Microred Eléctrica e Infraestructura de Carga para Vehículos Eléctricos
@@ -71,7 +71,7 @@ ds8_p3/
 │   ├── commands.py, cloud.py, cli.py
 │   └── static/index.html
 ├── sql/                       # schema.sql + consultas.sql
-├── tests/                     # 22 pruebas (pytest)
+├── tests/                     # 23 pruebas (pytest)
 ├── scripts/                   # demo, circuito, capturas, informes
 ├── docs/                      # documentación, diagramas y capturas
 ├── entregables/               # .env, ZIP, PDF (local; solo README versionado)
@@ -241,7 +241,7 @@ layout full-board del informe.
 .venv\Scripts\python -m pytest -q
 ```
 
-**22 pruebas**: lógica de microrred, encoders/decoders MQTT, SQLite,
+**23 pruebas**: lógica de microrred, encoders/decoders MQTT, SQLite,
 comandos con ACK, parseo de TalkBack y campos de ThingSpeak.
 
 ### RAM
@@ -289,7 +289,7 @@ El informe se regenera con:
 - **Teams:** subir el ZIP de código, el ZIP de Wokwi y el informe desde
   `entregables/` (carpeta local, ignorada por git salvo su README).
 - **Cumplimiento:** 4 sensores, 5 actuadores, MQTT, SQLite, ThingSpeak,
-  panel SSE, 22 tests y documentación. Matriz completa en
+  panel SSE, 23 tests y documentación. Matriz completa en
   [`docs/cumplimiento_requisitos.md`](docs/cumplimiento_requisitos.md).
 
 ---
@@ -349,7 +349,7 @@ El informe se regenera con:
 | **Broker público** | cualquiera con el prefijo MQTT puede publicar; no hay TLS ni credenciales | broker propio con TLS 8883 y usuario/clave |
 | **Panel sin auth + `innerHTML`** | el panel es local, pero un mensaje MQTT malicioso podría inyectar HTML/JS | autenticación y pintar con `textContent` |
 | **Capturas/ZIP viejos** | `wokwi_01..10` y el ZIP muestran/contienen el layout full-board anterior, no el diagrama actual | regenerar con el layout definitivo |
-| **Sin CI ni integración** | solo hay 22 pruebas unitarias; no se prueba `app.py`, SSE ni TalkBack en CI | workflow de pytest y pruebas de integración |
+| **Sin CI ni integración** | solo hay 23 pruebas unitarias; no se prueba `app.py`, SSE ni TalkBack en CI | workflow de pytest y pruebas de integración |
 
 Ninguna de estas limitaciones impide la demo local, pero sí deben declararse
 en la sustentación. El detalle y el estado están en

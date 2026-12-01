@@ -4,7 +4,7 @@ Proyecto final de **Desarrollo de Software VIII** (UTP), escenario 5:
 *Microred Eléctrica e Infraestructura de Carga para Vehículos Eléctricos*.
 
 Referencia: enunciado del curso (`proyecto-final_DS8.pdf`, material local que
-no se versiona). Verificación actual: **22 pruebas en verde** y arranque del
+no se versiona). Verificación actual: **23 pruebas en verde** y arranque del
 firmware en Wokwi con WiFi, LCD y telemetría.
 
 ---
@@ -31,7 +31,7 @@ firmware en Wokwi con WiFi, LCD y telemetría.
 | Criterio | Peso | Evidencia |
 |---|---|---|
 | Funcionamiento completo del sistema | 30 % | cadena sensores → FSM → actuadores → MQTT → SQLite → panel → ThingSpeak; arranque verificado en Wokwi |
-| Calidad del código | 10 % | módulos de una responsabilidad, `config.py` sin números mágicos, lógica pura testeable, SQL parametrizado, 22 tests |
+| Calidad del código | 10 % | módulos de una responsabilidad, `config.py` sin números mágicos, lógica pura testeable, SQL parametrizado, 23 tests |
 | Integración de todos los componentes | 5 % | `docs/img/arquitectura.png`, `docs/img/flujo_datos.png`, `docs/img/modelo_datos.png`, MQTT real |
 | Documentación | 5 % | README, este paquete de `docs/`, informe de 44 páginas |
 | Sustentación | **50 %** | [`guia_demo.md`](guia_demo.md); faltan diapositivas/video (ver §4) |
@@ -119,7 +119,7 @@ Hay guion en [`guia_demo.md`](guia_demo.md), pero faltan:
 ```powershell
 # pruebas de lógica, MQTT y SQLite
 .venv\Scripts\python -m pytest -q
-# esperado: 22 passed
+# esperado: 23 passed
 
 # base de datos (si el backend ya corrió)
 .venv\Scripts\python -m backend.cli lecturas --n 5

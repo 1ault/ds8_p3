@@ -23,7 +23,7 @@ Dejar abiertas:
 Verificar antes de entrar:
 
 ```powershell
-.venv\Scripts\python -m pytest -q          # 22 passed
+.venv\Scripts\python -m pytest -q          # 23 passed
 .venv\Scripts\python -m backend.cli lecturas --n 3
 ```
 
@@ -48,7 +48,7 @@ volver a iniciar la simulación.
 | 5:45 | Reset + **E-STOP** | "La IRQ abre el relé en milisegundos" |
 | 6:15 | `python -m backend.cli comandos` | "Cada comando con origen, estado y latencia" |
 | 6:45 | ThingSpeak / TalkBack | "Los mismos datos en la nube y un comando de vuelta" |
-| 7:30 | `pytest -q` | "22 pruebas de lógica, MQTT y SQLite" |
+| 7:30 | `pytest -q` | "23 pruebas de lógica, MQTT y SQLite" |
 | 8:00 | Código | "FSM pura, cliente MQTT propio, cola offline, SQL parametrizado" |
 | 8:30 | Cierre | "Limitaciones y trabajo futuro" |
 
@@ -86,7 +86,7 @@ origen `thingspeak` en la tabla.
 | ¿Es seguro el broker público? | No para producción: es una demo; habría que usar TLS 8883 y credenciales |
 | ¿Por qué SSE y no WebSocket? | Un solo sentido, reconexión nativa del navegador y menos dependencias |
 | ¿Qué falta? | Relé en el diagrama actual, persistir ajustes, autenticación del panel y CI |
-| ¿Cómo probaron sin hardware? | 22 tests en CPython + Wokwi + validador del circuito |
+| ¿Cómo probaron sin hardware? | 23 tests en CPython + Wokwi + validador del circuito |
 
 > Si preguntan por el relé: reconocer que la variante actual del
 > `diagram.json` lo omite y que el diseño de referencia/informe sí lo incluye.
@@ -106,7 +106,7 @@ origen `thingspeak` en la tabla.
 | TalkBack | thingspeak.com | un comando en la cola |
 | SQLite | terminal | filas en `lecturas`, `eventos`, `comandos` |
 | GitHub | github.com | README y estructura |
-| Pruebas | terminal | `22 passed` |
+| Pruebas | terminal | `23 passed` |
 
 Las capturas actuales de `docs/capturas/` son del layout full-board del
 28/11. Antes de entregar hay que regenerarlas con el layout definitivo (ver
