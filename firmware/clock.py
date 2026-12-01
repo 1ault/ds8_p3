@@ -1,19 +1,20 @@
-"""Reloj del nodo: sincronizacion NTP y marcas de tiempo atomicas.
-
-La Pico W no tiene bateria de RTC: al arrancar el reloj vale 2021-01-01.
-Tras conectarse al WiFi se sincroniza por NTP (UTC). Cada registro lleva:
-
-  * `ts_ms` milisegundos UNIX (UTC) como ENTERO, derivados de UNA sola
-           lectura de ticks_ms sobre una base anclada al RTC (por eso
-           "atomicas": no se mezclan dos instantes distintos al armar la marca).
-           Se usa entero porque los float de la Pico son de 32 bits: un
-           timestamp UNIX en float pierde hasta 128 s de precision.
-  * `seq`  contador monotono persistido en flash: ordena los registros aun
-           si el reloj se corrige hacia atras tras una resincronizacion.
-  * `sync` indica si la marca proviene de un reloj sincronizado.
-"""
+# Reloj del nodo: sincronizacion NTP y marcas de tiempo atomicas.
+#
+# La Pico W no tiene bateria de RTC: al arrancar el reloj vale 2021-01-01.
+# Tras conectarse al WiFi se sincroniza por NTP (UTC). Cada registro lleva:
+#
+#   * `ts_ms` milisegundos UNIX (UTC) como ENTERO, derivados de UNA sola
+#            lectura de ticks_ms sobre una base anclada al RTC (por eso
+#            "atomicas": no se mezclan dos instantes distintos al armar la marca).
+#            Se usa entero porque los float de la Pico son de 32 bits: un
+#            timestamp UNIX en float pierde hasta 128 s de precision.
+#   * `seq`  contador monotono persistido en flash: ordena los registros aun
+#            si el reloj se corrige hacia atras tras una resincronizacion.
+#   * `sync` indica si la marca proviene de un reloj sincronizado.
 
 import time
+
+import config as cfg
 
 # MicroPython en rp2 usa la epoca 2000-01-01; UNIX usa 1970-01-01.
 _EPOCH_OFFSET = 946684800 if time.gmtime(0)[0] == 2000 else 0
@@ -27,8 +28,8 @@ class Clock:
         self.last_error = ""
         self.source = "rtc"
 
-    def sync(self, host="pool.ntp.org"):
-        """Sincroniza el RTC con NTP. Devuelve True si lo logra."""
+    def sync(self, host=cfg.NTP_HOST):
+        # Sincroniza el RTC con NTP. Devuelve True si lo logra.
         try:
             import ntptime
 
@@ -41,11 +42,10 @@ class Clock:
             self.last_error = str(exc)
             return False
 
-    def sync_http(self, host="www.google.com"):
-        """Respaldo: toma la hora de la cabecera HTTP `Date` (precision 1 s).
-
-        Se usa cuando la red bloquea UDP/123 (NTP). Ajusta el RTC en UTC.
-        """
+    def sync_http(self, host=cfg.HTTP_TIME_HOST):
+        # Respaldo: toma la hora de la cabecera HTTP `Date` (precision 1 s).
+        #
+        #         Se usa cuando la red bloquea UDP/123 (NTP). Ajusta el RTC en UTC.
         import socket
 
         meses = ("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep",
@@ -54,7 +54,7 @@ class Clock:
         try:
             addr = socket.getaddrinfo(host, 80)[0][-1]
             s = socket.socket()
-            s.settimeout(8)
+            s.settimeout(cfg.HTTP_TIME_TIMEOUT_S)
             s.connect(addr)
             s.send(b"HEAD / HTTP/1.0\r\nHost: " + host.encode() + b"\r\n\r\n")
             cab = s.recv(1024).decode()
@@ -79,9 +79,9 @@ class Clock:
                 s.close()
         return False
 
-    def sync_any(self, ntp_host="pool.ntp.org"):
-        """NTP primero (2 intentos); si falla, cabecera HTTP Date."""
-        for host in (ntp_host, "time.google.com"):
+    def sync_any(self, ntp_host=cfg.NTP_HOST):
+        # NTP primero (2 intentos); si falla, cabecera HTTP Date.
+        for host in (ntp_host, cfg.NTP_HOST_ALT):
             if self.sync(host):
                 self.source = "ntp"
                 return True
@@ -96,7 +96,7 @@ class Clock:
         self._base_ticks = time.ticks_ms()
 
     def now(self):
-        """Marca atomica: (unix_ms_entero, iso8601)."""
+        # Marca atomica: (unix_ms_entero, iso8601).
         dt = time.ticks_diff(time.ticks_ms(), self._base_ticks)
         if not self._base_s:
             self._base_s = int(time.time()) + _EPOCH_OFFSET

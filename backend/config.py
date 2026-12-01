@@ -1,4 +1,4 @@
-"""Configuracion del backend leida de variables de entorno / archivo .env."""
+# Configuracion del backend leida de variables de entorno / archivo .env.
 
 from __future__ import annotations
 
@@ -10,7 +10,7 @@ RAIZ = Path(__file__).resolve().parents[1]
 
 
 def _cargar_env(ruta: Path) -> None:
-    """Lector minimo de .env (no pisa variables ya definidas)."""
+    # Lector minimo de .env (no pisa variables ya definidas).
     if not ruta.exists():
         return
     for linea in ruta.read_text(encoding="utf-8").splitlines():
@@ -50,7 +50,7 @@ class Config:
 
 
 def ruta_env() -> Path:
-    """.env en la raiz o, si no existe, en entregables/ (copia que va a Teams)."""
+    # .env en la raiz o, si no existe, en entregables/ (copia que va a Teams).
     for ruta in (RAIZ / ".env", RAIZ / "entregables" / ".env"):
         if ruta.exists():
             return ruta

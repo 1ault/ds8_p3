@@ -1,12 +1,11 @@
-"""Mide la posicion de cada pin de cada parte (con su rotacion) en Wokwi.
-
-Para cada pin tiende un cable con un color unico hacia un LED de referencia y
-lee el punto inicial del <path> SVG: esa es la coordenada del pin en
-unidades del diagrama. Funciona tambien para partes que no exponen pinInfo
-(breadboard, Pico W, modulo rele).
-
-Uso como modulo: `await medir(partes, [("id","PIN"), ...])` -> {"id:PIN": (x, y)}
-"""
+# Mide la posicion de cada pin de cada parte (con su rotacion) en Wokwi.
+#
+# Para cada pin tiende un cable con un color unico hacia un LED de referencia y
+# lee el punto inicial del <path> SVG: esa es la coordenada del pin en
+# unidades del diagrama. Funciona tambien para partes que no exponen pinInfo
+# (breadboard, Pico W, modulo rele).
+#
+# Uso como modulo: `await medir(partes, [("id","PIN"), ...])` -> {"id:PIN": (x, y)}
 import asyncio
 import json
 import re

@@ -1,14 +1,13 @@
-"""Consultas de historicos desde la terminal.
-
-Uso:
-    python -m backend.cli lecturas [--n 20]
-    python -m backend.cli historico [--horas 1]
-    python -m backend.cli eventos [--n 20] [--nivel critical]
-    python -m backend.cli comandos [--n 20]
-    python -m backend.cli sesiones
-    python -m backend.cli estadisticas [--horas 24]
-    python -m backend.cli enviar "set_mode:eco"      (requiere backend/broker)
-"""
+# Consultas de historicos desde la terminal.
+#
+# Uso:
+#     python -m backend.cli lecturas [--n 20]
+#     python -m backend.cli historico [--horas 1]
+#     python -m backend.cli eventos [--n 20] [--nivel critical]
+#     python -m backend.cli comandos [--n 20]
+#     python -m backend.cli sesiones
+#     python -m backend.cli estadisticas [--horas 24]
+#     python -m backend.cli enviar "set_mode:eco"      (requiere backend/broker)
 
 from __future__ import annotations
 

@@ -1,12 +1,11 @@
-"""Genera las figuras de historicos del informe a partir de la base SQLite.
-
-  docs/capturas/historico_potencias.png   flujo de potencia de la microrred + eventos
-  docs/capturas/cli_*.png                 salida real de la CLI de historicos
-                                          (renderizada como imagen de terminal)
-
-Uso (despues de una demo, con data/evcharge.db poblada):
-    python scripts/reporte_historico.py
-"""
+# Genera las figuras de historicos del informe a partir de la base SQLite.
+#
+#   docs/capturas/historico_potencias.png   flujo de potencia de la microrred + eventos
+#   docs/capturas/cli_*.png                 salida real de la CLI de historicos
+#                                           (renderizada como imagen de terminal)
+#
+# Uso (despues de una demo, con data/evcharge.db poblada):
+#     python scripts/reporte_historico.py
 import sqlite3
 import subprocess
 import sys

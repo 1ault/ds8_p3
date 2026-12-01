@@ -1,11 +1,10 @@
-"""Descarga el ZIP del proyecto generado por el propio Wokwi.
-
-Carga firmware/*.py + diagram.json en un proyecto nuevo de Wokwi y usa el
-menu SAVE > "Download project ZIP". Resultado: entregables/wokwi-project.zip
-
-Uso:
-    python scripts/descargar_zip_wokwi.py
-"""
+# Descarga el ZIP del proyecto generado por el propio Wokwi.
+#
+# Carga firmware/*.py + diagram.json en un proyecto nuevo de Wokwi y usa el
+# menu SAVE > "Download project ZIP". Resultado: entregables/wokwi-project.zip
+#
+# Uso:
+#     python scripts/descargar_zip_wokwi.py
 import asyncio
 import shutil
 import sys

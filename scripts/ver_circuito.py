@@ -1,8 +1,7 @@
-"""Renderiza firmware/diagram.json en Wokwi y guarda una captura del circuito.
-
-Ensancha el panel de simulacion (arrastrando el separador) y usa
-"Zoom to fit" para que el circuito ocupe toda la imagen.
-"""
+# Renderiza firmware/diagram.json en Wokwi y guarda una captura del circuito.
+#
+# Ensancha el panel de simulacion (arrastrando el separador) y usa
+# "Zoom to fit" para que el circuito ocupe toda la imagen.
 import asyncio
 import json
 import sys
@@ -14,11 +13,10 @@ from wokwi_sim import FW, TMP, URL_NUEVO, Wokwi  # noqa: E402
 
 
 async def ajustar_vista(c, w, ancho_editor=8, alejar=0):
-    """Arrastra el separador editor|simulacion y ajusta el zoom al circuito.
-
-    `alejar`: pasos de rueda hacia afuera (anclados arriba) para dejar libre la
-    franja inferior que ocupa el monitor serie durante la simulacion.
-    """
+    # Arrastra el separador editor|simulacion y ajusta el zoom al circuito.
+    #
+    #     `alejar`: pasos de rueda hacia afuera (anclados arriba) para dejar libre la
+    #     franja inferior que ocupa el monitor serie durante la simulacion.
     sep = await c.js("""(() => {const els=[...document.querySelectorAll('*')].filter(e=>{
         const r=e.getBoundingClientRect(); const cs=getComputedStyle(e);
         return r.width>0 && r.width<=12 && r.height>500 && /col-resize|ew-resize/.test(cs.cursor);});

@@ -1,4 +1,4 @@
-"""Exploracion: lista botones y estructura del editor de Wokwi."""
+# Exploracion: lista botones y estructura del editor de Wokwi.
 import asyncio
 import json
 import sys

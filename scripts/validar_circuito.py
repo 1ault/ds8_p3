@@ -1,18 +1,17 @@
-"""Valida `firmware/diagram.json` sin abrir Wokwi.
-
-Comprueba:
-  * JSON valido, ids unicos y tipos de parte conocidos;
-  * que cada conexion apunte a una parte y a un pin que existe;
-  * que la Pico sea la unica parte girada y que este insertada en c/h;
-  * que ningun modulo se solape con otro ni quede sobre una breadboard;
-  * que ningun cable atraviese el cuerpo de otro componente;
-  * que cada pin usado aparezca exactamente una vez;
-  * colores: negro para GND, rojo para 3V3/5V, otro color para senales.
-
-Uso:
-    python scripts/validar_circuito.py [firmware/diagram.json]
-Salida: reporte por consola; codigo 1 si hay fallos.
-"""
+# Valida `firmware/diagram.json` sin abrir Wokwi.
+#
+# Comprueba:
+#   * JSON valido, ids unicos y tipos de parte conocidos;
+#   * que cada conexion apunte a una parte y a un pin que existe;
+#   * que la Pico sea la unica parte girada y que este insertada en c/h;
+#   * que ningun modulo se solape con otro ni quede sobre una breadboard;
+#   * que ningun cable atraviese el cuerpo de otro componente;
+#   * que cada pin usado aparezca exactamente una vez;
+#   * colores: negro para GND, rojo para 3V3/5V, otro color para senales.
+#
+# Uso:
+#     python scripts/validar_circuito.py [firmware/diagram.json]
+# Salida: reporte por consola; codigo 1 si hay fallos.
 
 from __future__ import annotations
 
@@ -39,7 +38,7 @@ COLORES_SENAL = {"green", "purple", "orange", "magenta", "limegreen", "blue",
 
 
 def _segs(inicio, ruta):
-    """Waypoints absolutos a partir de la ruta relativa de Wokwi."""
+    # Waypoints absolutos a partir de la ruta relativa de Wokwi.
     x, y = inicio
     puntos = [(x, y)]
     for paso in ruta or []:
@@ -55,7 +54,7 @@ def _segs(inicio, ruta):
 
 
 def _cruza(p1, p2, caja):
-    """True si el segmento (horizontal/vertical) entra en la caja."""
+    # True si el segmento (horizontal/vertical) entra en la caja.
     x1, y1 = p1
     x2, y2 = p2
     x, y, w, h = caja
@@ -217,7 +216,7 @@ def validar_archivo(ruta: Path = DIAGRAMA) -> bool:
 
 
 def _inicio_bb(gen, extremo: str):
-    """Coordenada de un agujero/riel de breadboard a partir de su nombre."""
+    # Coordenada de un agujero/riel de breadboard a partir de su nombre.
     bb, resto = extremo.split(":", 1)
     x0 = 0.0 if bb == "bb1" else gen.BB2_X
     if resto.startswith(("tp", "tn", "bp", "bn")):

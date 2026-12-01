@@ -1,14 +1,13 @@
-"""Backend EV SmartCharge: arranque del servicio.
-
-Tareas concurrentes (asyncio):
-  * procesar_mqtt   : consume telemetria/eventos/ACK del nodo -> SQLite -> SSE
-  * subir_nube      : sube la ultima lectura a ThingSpeak (canal)
-  * talkback        : trae comandos escritos en ThingSpeak y los envia al nodo
-  * servidor web    : panel en tiempo real (SSE) + API REST
-
-Uso:
-    python -m backend.main
-"""
+# Backend EV SmartCharge: arranque del servicio.
+#
+# Tareas concurrentes (asyncio):
+#   * procesar_mqtt   : consume telemetria/eventos/ACK del nodo -> SQLite -> SSE
+#   * subir_nube      : sube la ultima lectura a ThingSpeak (canal)
+#   * talkback        : trae comandos escritos en ThingSpeak y los envia al nodo
+#   * servidor web    : panel en tiempo real (SSE) + API REST
+#
+# Uso:
+#     python -m backend.main
 
 from __future__ import annotations
 
@@ -32,7 +31,7 @@ STATIC = Path(__file__).parent / "static"
 
 
 class Hub:
-    """Difunde eventos a los navegadores conectados por SSE."""
+    # Difunde eventos a los navegadores conectados por SSE.
 
     def __init__(self):
         self.clientes: set[asyncio.Queue] = set()

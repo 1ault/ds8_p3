@@ -1,10 +1,9 @@
-"""Captura el dashboard publico del canal de ThingSpeak (sin cursor: Chrome headless).
-
-  docs/capturas/thingspeak_01_canal.png      graficas de los 8 campos
-
-Uso:
-    python scripts/capturar_thingspeak.py
-"""
+# Captura el dashboard publico del canal de ThingSpeak (sin cursor: Chrome headless).
+#
+#   docs/capturas/thingspeak_01_canal.png      graficas de los 8 campos
+#
+# Uso:
+#     python scripts/capturar_thingspeak.py
 import asyncio
 import sys
 from pathlib import Path

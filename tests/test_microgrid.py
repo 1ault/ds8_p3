@@ -1,4 +1,4 @@
-"""Pruebas de la logica de la microrred (firmware/microgrid.py)."""
+# Pruebas de la logica de la microrred (firmware/microgrid.py).
 import pytest
 
 import config as cfg

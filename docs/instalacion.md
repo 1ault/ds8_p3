@@ -6,6 +6,11 @@ Guía corta para dejar el sistema funcionando: backend + base de datos, Wokwi
 [`firmware/README_WOKWI.md`](../firmware/README_WOKWI.md) y
 [`firmware/README_VSCODE.md`](../firmware/README_VSCODE.md).
 
+> Índice de toda la documentación: [`README.md`](README.md). Antes de
+> entregar, revisa [`cumplimiento_requisitos.md`](cumplimiento_requisitos.md)
+> y [`checklist.md`](checklist.md): el circuito actual y las capturas todavía
+> no están unificados.
+
 ## 0. Requisitos
 
 - Python 3.11 o superior.

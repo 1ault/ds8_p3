@@ -1,4 +1,4 @@
-"""Hace importables los modulos del firmware (MicroPython) desde CPython."""
+# Hace importables los modulos del firmware (MicroPython) desde CPython.
 import sys
 from pathlib import Path
 

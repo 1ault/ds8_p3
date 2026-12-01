@@ -1,11 +1,12 @@
-"""Conexion WiFi con reintentos y consulta de estado.
-
-`Wokwi-GUEST` es la red virtual del simulador: no lleva contrasena y ofrece
-salida real a Internet, que es lo que permite llegar al broker MQTT.
-"""
+# Conexion WiFi con reintentos y consulta de estado.
+#
+# `Wokwi-GUEST` es la red virtual del simulador: no lleva contrasena y ofrece
+# salida real a Internet, que es lo que permite llegar al broker MQTT.
 
 import asyncio
 import time
+
+import config as cfg
 
 
 def _network():
@@ -54,12 +55,11 @@ class Wifi:
         except Exception:  # noqa: BLE001
             return None
 
-    def conectar_bloqueante(self, limite_s=30):
-        """Conexion inicial sincrona (antes de iniciar timers e IRQ).
-
-        En la Pico W el DHCP del chip CYW43 es sensible a la carga del
-        arranque; conectar primero, con el sistema en reposo, es lo mas fiable.
-        """
+    def conectar_bloqueante(self, limite_s=cfg.WIFI_BLOCK_TIMEOUT_S):
+        # Conexion inicial sincrona (antes de iniciar timers e IRQ).
+        #
+        #         En la Pico W el DHCP del chip CYW43 es sensible a la carga del
+        #         arranque; conectar primero, con el sistema en reposo, es lo mas fiable.
         wlan = self._interfaz()
         self.intentos += 1
         wlan.active(True)
@@ -67,7 +67,7 @@ class Wifi:
             wlan.connect(self.ssid, self.password)
         inicio = time.time()
         while not wlan.isconnected() and time.time() - inicio < limite_s:
-            time.sleep(0.5)
+            time.sleep(cfg.WIFI_CONNECT_POLL_S)
         if wlan.isconnected():
             self._log("WiFi conectado: %s" % self.ip())
             return True
@@ -75,7 +75,7 @@ class Wifi:
         return False
 
     async def conectar(self, espera_max_s=None):
-        """Activa la interfaz y espera la conexion. Devuelve True/False."""
+        # Activa la interfaz y espera la conexion. Devuelve True/False.
         limite = espera_max_s if espera_max_s is not None else self.timeout_s
         wlan = self._interfaz()
         self.intentos += 1
@@ -107,7 +107,7 @@ class Wifi:
             if st != ultimo:
                 self._log("WiFi estado=%s" % st)
                 ultimo = st
-            await asyncio.sleep(0.25)
+            await asyncio.sleep(cfg.WIFI_STATUS_POLL_S)
         self._log("WiFi sin conexion tras %ds" % limite)
         return False
 

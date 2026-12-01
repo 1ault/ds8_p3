@@ -1,24 +1,23 @@
-"""Almacenamiento local resiliente en la flash de la Pico W.
-
-Archivos en /data:
-
-  lecturas.csv       una fila por muestra (con rotacion a lecturas.1.csv)
-  eventos.jsonl      eventos y comandos ejecutados (JSON por linea)
-  pendientes.jsonl   cola store-and-forward: mensajes MQTT no entregados
-  estado.json        contadores persistentes (seq, energia total, sesion)
-
-Resiliencia:
-  * `estado.json` se escribe en un temporal y se renombra (os.rename es
-    atomico en LittleFS): un corte de energia nunca deja el archivo a medias.
-  * La cola de pendientes se vacia al reconectar MQTT, en orden.
-  * Cada escritura hace flush inmediato; si la flash falla, el error se
-    cuenta y el nodo sigue operando (la nube tiene la copia principal).
-"""
+# Almacenamiento local resiliente en la flash de la Pico W.
+#
+# Archivos en /data:
+#
+#   lecturas.csv       una fila por muestra (con rotacion a lecturas.1.csv)
+#   eventos.jsonl      eventos y comandos ejecutados (JSON por linea)
+#   pendientes.jsonl   cola store-and-forward: mensajes MQTT no entregados
+#   estado.json        contadores persistentes (seq, energia total, sesion)
+#
+# Resiliencia:
+#   * `estado.json` se escribe en un temporal y se renombra (os.rename es
+#     atomico en LittleFS): un corte de energia nunca deja el archivo a medias.
+#   * La cola de pendientes se vacia al reconectar MQTT, en orden.
+#   * Cada escritura hace flush inmediato; si la flash falla, el error se
+#     cuenta y el nodo sigue operando (la nube tiene la copia principal).
 
 import json
 import os
 
-CSV_HEADER = "seq,ts_ms,iso,pv_kw,load_kw,charge_kw,grid_kw,temp_c,hum_pct,dist_cm,state,session_kwh\n"
+import config as cfg
 
 
 def _exists(path):
@@ -37,15 +36,16 @@ def _size(path):
 
 
 class LocalStore:
-    def __init__(self, base="/data", max_bytes=24 * 1024, queue_max=200):
+    def __init__(self, base=cfg.DATA_DIR, max_bytes=cfg.LOG_MAX_BYTES,
+                 queue_max=cfg.QUEUE_MAX_LINES):
         self.base = base
         self.max_bytes = max_bytes
         self.queue_max = queue_max
         self.errors = 0
-        self.f_csv = base + "/lecturas.csv"
-        self.f_events = base + "/eventos.jsonl"
-        self.f_queue = base + "/pendientes.jsonl"
-        self.f_state = base + "/estado.json"
+        self.f_csv = base + "/" + cfg.DATA_CSV
+        self.f_events = base + "/" + cfg.DATA_EVENTS
+        self.f_queue = base + "/" + cfg.DATA_QUEUE
+        self.f_state = base + "/" + cfg.DATA_STATE
         if not _exists(base):
             os.mkdir(base)
 
@@ -72,14 +72,14 @@ class LocalStore:
     def append_reading(self, r):
         try:
             if _size(self.f_csv) > self.max_bytes:
-                viejo = self.base + "/lecturas.1.csv"
+                viejo = self.base + "/" + cfg.DATA_CSV_OLD
                 if _exists(viejo):
                     os.remove(viejo)
                 os.rename(self.f_csv, viejo)
             nuevo = not _exists(self.f_csv)
             with open(self.f_csv, "a") as f:
                 if nuevo:
-                    f.write(CSV_HEADER)
+                    f.write(cfg.CSV_HEADER)
                 f.write("%d,%d,%s,%.2f,%.2f,%.2f,%.2f,%s,%s,%s,%s,%.3f\n" % (
                     r["seq"], r["ts_ms"], r["iso"], r["pv_kw"], r["load_kw"],
                     r["charge_kw"], r["grid_kw"], r["temp_c"], r["hum_pct"],
@@ -90,7 +90,7 @@ class LocalStore:
             return False
 
     def last_readings(self, n=10):
-        """Consulta historica local: ultimas `n` filas del CSV."""
+        # Consulta historica local: ultimas `n` filas del CSV.
         return self._tail(self.f_csv, n, skip_header=True)
 
     # -- eventos -------------------------------------------------------------
@@ -99,7 +99,7 @@ class LocalStore:
             with open(self.f_events, "a") as f:
                 f.write(json.dumps(registro) + "\n")
             if _size(self.f_events) > self.max_bytes:
-                lineas = self._tail(self.f_events, 100)
+                lineas = self._tail(self.f_events, cfg.LOG_KEEP_LINES)
                 with open(self.f_events, "w") as f:
                     for l in lineas:
                         f.write(l + "\n")
@@ -131,7 +131,7 @@ class LocalStore:
             return 0
 
     def take_queue(self):
-        """Extrae todos los pendientes (renombrando primero: atomico)."""
+        # Extrae todos los pendientes (renombrando primero: atomico).
         if not _exists(self.f_queue):
             return []
         tmp = self.f_queue + ".sending"

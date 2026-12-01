@@ -1,8 +1,7 @@
-"""Envio de comandos al nodo con validacion, auditoria y confirmacion (ACK).
-
-Flujo:  validar -> registrar (ENVIADO) -> publicar en .../cmd ->
-        esperar ACK en .../ack -> OK | RECHAZADO   (o TIMEOUT a los N s)
-"""
+# Envio de comandos al nodo con validacion, auditoria y confirmacion (ACK).
+#
+# Flujo:  validar -> registrar (ENVIADO) -> publicar en .../cmd ->
+#         esperar ACK en .../ack -> OK | RECHAZADO   (o TIMEOUT a los N s)
 
 from __future__ import annotations
 
@@ -55,12 +54,11 @@ COMANDOS = {
 
 
 def parsear_texto(texto: str) -> tuple[str, dict]:
-    """Formato de texto (CLI y ThingSpeak TalkBack):
-
-        start | stop | reset | ping | estop
-        set_mode:eco        set_limit:7.5       demand_response:3.0 | demand_response:off
-        history:10          mute:on | mute:off
-    """
+    # Formato de texto (CLI y ThingSpeak TalkBack):
+    #
+    #         start | stop | reset | ping | estop
+    #         set_mode:eco        set_limit:7.5       demand_response:3.0 | demand_response:off
+    #         history:10          mute:on | mute:off
     texto = (texto or "").strip()
     if ":" not in texto:
         return texto.lower(), {}

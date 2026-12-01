@@ -1,14 +1,13 @@
-"""Demostracion completa automatizada (Wokwi + backend + panel) con capturas.
-
-Requiere el backend corriendo (python -m backend.main). Abre dos Chrome
-headless: uno con la simulacion de Wokwi y otro con el panel local. Recorre
-los escenarios de la microrred e interactua con los componentes como lo haria
-una persona (sliders de los sensores, pulsadores, comandos del panel). Las
-capturas salen sin cursor ni overlays (headless).
-
-Uso:
-    python scripts/demo_wokwi.py [--sin-capturas]
-"""
+# Demostracion completa automatizada (Wokwi + backend + panel) con capturas.
+#
+# Requiere el backend corriendo (python -m backend.main). Abre dos Chrome
+# headless: uno con la simulacion de Wokwi y otro con el panel local. Recorre
+# los escenarios de la microrred e interactua con los componentes como lo haria
+# una persona (sliders de los sensores, pulsadores, comandos del panel). Las
+# capturas salen sin cursor ni overlays (headless).
+#
+# Uso:
+#     python scripts/demo_wokwi.py [--sin-capturas]
 
 from __future__ import annotations
 
@@ -51,7 +50,7 @@ class Demo:
         return x + w / 2, y + h / 2
 
     async def slider(self, pid, valores):
-        """Abre el editor del componente y fija sus sliders (en orden)."""
+        # Abre el editor del componente y fija sus sliders (en orden).
         await self.sim.click(*await self.centro(pid))
         await asyncio.sleep(0.8)
         ok = await self.sim.js("""(() => {const vals=%s; const ins=[...document.querySelectorAll('input[type=range]')];
@@ -73,7 +72,7 @@ class Demo:
         await self.sim.mover_fuera()
 
     async def potenciometro(self, valor):
-        """Gira el potenciometro (0..1023) via el propio elemento de Wokwi."""
+        # Gira el potenciometro (0..1023) via el propio elemento de Wokwi.
         return await self.sim.js("""(() => {let el=null; (function walk(r){for(const e of r.querySelectorAll('*')){
             if(e.id==='pot1') el=e; if(e.shadowRoot) walk(e.shadowRoot);}})(document);
           if(!el) return false; el.value=%d; el.dispatchEvent(new InputEvent('input',{bubbles:true,composed:true,detail:el.value}));
@@ -94,7 +93,7 @@ class Demo:
         return res
 
     async def talkback(self, texto):
-        """Encola un comando en ThingSpeak TalkBack (como lo haria el operador)."""
+        # Encola un comando en ThingSpeak TalkBack (como lo haria el operador).
         env = dict(l.split("=", 1) for l in ruta_env().read_text(
             encoding="utf-8").splitlines() if "=" in l and not l.startswith("#"))
         tid, key = env.get("THINGSPEAK_TALKBACK_ID"), env.get("THINGSPEAK_TALKBACK_KEY")
@@ -108,7 +107,7 @@ class Demo:
         return True
 
     async def esperar_serie(self, texto, timeout=90):
-        """Espera hasta que el monitor serie muestre `texto`."""
+        # Espera hasta que el monitor serie muestre `texto`.
         t0 = time.time()
         while time.time() - t0 < timeout:
             if texto in await self.w.serie():

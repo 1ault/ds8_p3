@@ -1,8 +1,7 @@
-"""Cliente minimo de Chrome DevTools Protocol (CDP) para capturas limpias.
-
-Se usa Chrome en modo *headless*: no hay puntero del mouse ni overlays del
-sistema, por lo que las capturas salen sin cursor ni resplandor alrededor.
-"""
+# Cliente minimo de Chrome DevTools Protocol (CDP) para capturas limpias.
+#
+# Se usa Chrome en modo *headless*: no hay puntero del mouse ni overlays del
+# sistema, por lo que las capturas salen sin cursor ni resplandor alrededor.
 
 from __future__ import annotations
 
@@ -163,6 +162,6 @@ class Chrome:
                         button="left", clickCount=1)
 
     async def mover_fuera(self):
-        """Saca el puntero virtual del lienzo (evita tooltips en la captura)."""
+        # Saca el puntero virtual del lienzo (evita tooltips en la captura).
         await self.send("Input.dispatchMouseEvent", type="mouseMoved", x=self.ancho - 2,
                         y=self.alto - 2)

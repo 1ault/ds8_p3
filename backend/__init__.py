@@ -1,1 +1,1 @@
-"""Backend EV SmartCharge: MQTT -> SQLite -> ThingSpeak + panel web."""
+# Backend EV SmartCharge: MQTT -> SQLite -> ThingSpeak + panel web.

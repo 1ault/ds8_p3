@@ -1,32 +1,31 @@
-"""Genera `firmware/diagram.json`: montaje ordenado en DOS breadboards.
-
-Diseno (2026-11, revision del montaje anterior):
-
-  * Dos breadboards de 830 puntos, lado a lado y alineadas.
-  * Solo la Pico W va INSERTADA en la placa izquierda (cruza el canal
-    central); es la unica parte con `rotate`, porque de otra forma sus
-    40 pines no pueden entrar en los agujeros.
-  * Todos los modulos van FUERA de las placas, en el espacio blanco, en una
-    sola fila horizontal y en su orientacion por defecto (`rotate` omitido).
-    Wokwi tiene problemas al girar partes; aqui no se gira ninguna.
-  * La fila esta ordenada por el pin de la Pico al que va cada senal, de
-    izquierda a derecha. Asi el mazo de cables no se cruza: las senales de
-    la fila superior bajan a la fila `a` y las de la fila inferior entran
-    por `j` rodeando la placa por la izquierda.
-  * Colores: rojo = 3V3/5V, negro = GND, un color distinto por senal.
-  * Ningun componente se superpone a otro ni queda sobre una placa.
-
-Geometria medida en Wokwi (scripts/medir_pines.py, .tmp/medidas_nuevas.json):
-  * paso horizontal 9.6, filas a..j y rieles en las Y de RIEL_Y;
-  * Pico rotada 270: pines superiores en y=66.06, inferiores en y=132.95,
-    primer pin en x=-47.15; se inserta con top=4.14 y left=274.75 para que
-    caiga en las columnas 22..41 y las filas c/h;
-  * offsets de patas de cada modulo a rotacion 0 (tabla PATAS).
-
-Uso:
-    python scripts/generar_diagrama.py
-    python scripts/generar_diagrama.py --check   # solo valida el JSON actual
-"""
+# Genera `firmware/diagram.json`: montaje ordenado en DOS breadboards.
+#
+# Diseno (2026-11, revision del montaje anterior):
+#
+#   * Dos breadboards de 830 puntos, lado a lado y alineadas.
+#   * Solo la Pico W va INSERTADA en la placa izquierda (cruza el canal
+#     central); es la unica parte con `rotate`, porque de otra forma sus
+#     40 pines no pueden entrar en los agujeros.
+#   * Todos los modulos van FUERA de las placas, en el espacio blanco, en una
+#     sola fila horizontal y en su orientacion por defecto (`rotate` omitido).
+#     Wokwi tiene problemas al girar partes; aqui no se gira ninguna.
+#   * La fila esta ordenada por el pin de la Pico al que va cada senal, de
+#     izquierda a derecha. Asi el mazo de cables no se cruza: las senales de
+#     la fila superior bajan a la fila `a` y las de la fila inferior entran
+#     por `j` rodeando la placa por la izquierda.
+#   * Colores: rojo = 3V3/5V, negro = GND, un color distinto por senal.
+#   * Ningun componente se superpone a otro ni queda sobre una placa.
+#
+# Geometria medida en Wokwi (scripts/medir_pines.py, .tmp/medidas_nuevas.json):
+#   * paso horizontal 9.6, filas a..j y rieles en las Y de RIEL_Y;
+#   * Pico rotada 270: pines superiores en y=66.06, inferiores en y=132.95,
+#     primer pin en x=-47.15; se inserta con top=4.14 y left=274.75 para que
+#     caiga en las columnas 22..41 y las filas c/h;
+#   * offsets de patas de cada modulo a rotacion 0 (tabla PATAS).
+#
+# Uso:
+#     python scripts/generar_diagrama.py
+#     python scripts/generar_diagrama.py --check   # solo valida el JSON actual
 
 from __future__ import annotations
 
@@ -193,7 +192,7 @@ CORTOS = [
 
 
 def segs(puntos: list[tuple[float, float]]) -> list[str]:
-    """Convierte waypoints absolutos en segmentos relativos de Wokwi."""
+    # Convierte waypoints absolutos en segmentos relativos de Wokwi.
     salida = []
     for (x0, y0), (x1, y1) in zip(puntos, puntos[1:]):
         dx, dy = round(x1 - x0, 2), round(y1 - y0, 2)
@@ -267,12 +266,11 @@ class Diseno:
 
     # -- senales ---------------------------------------------------------
     def _senales_top(self):
-        """Los componentes sobre bb2 entran en bb2 y saltan a la Pico.
-
-        Asi las dos placas se usan: el modulo se conecta a una columna de su
-        propia placa (fila b) y un puente sale de la fila a de esa columna,
-        sube al mazo, cruza a bb1 y baja en la columna de la Pico.
-        """
+        # Los componentes sobre bb2 entran en bb2 y saltan a la Pico.
+        #
+        #         Asi las dos placas se usan: el modulo se conecta a una columna de su
+        #         propia placa (fila b) y un puente sale de la fila a de esa columna,
+        #         sube al mazo, cruza a bb1 y baja en la columna de la Pico.
         ancho_riel = 10.0
         y0 = -200.0
         usadas: set[int] = set()

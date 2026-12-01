@@ -1,12 +1,11 @@
-"""Mide coordenadas de agujeros del breadboard y pines de la Pico W.
-
-El breadboard y la Pico W de Wokwi no exponen `pinInfo`, asi que se tiende un
-cable desde un LED (cuyas coordenadas si se conocen) hasta cada pin buscado y
-se lee el extremo del <path> SVG del cable. Se convierte a unidades del
-diagrama usando el LED como referencia.
-
-Salida: .tmp/agujeros.json  {"bb1:1t.a": [x, y], "pico:GP0": [x, y], ...}
-"""
+# Mide coordenadas de agujeros del breadboard y pines de la Pico W.
+#
+# El breadboard y la Pico W de Wokwi no exponen `pinInfo`, asi que se tiende un
+# cable desde un LED (cuyas coordenadas si se conocen) hasta cada pin buscado y
+# se lee el extremo del <path> SVG del cable. Se convierte a unidades del
+# diagrama usando el LED como referencia.
+#
+# Salida: .tmp/agujeros.json  {"bb1:1t.a": [x, y], "pico:GP0": [x, y], ...}
 import asyncio
 import json
 import sys

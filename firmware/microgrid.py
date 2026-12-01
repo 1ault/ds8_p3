@@ -1,25 +1,26 @@
-"""Logica pura de la microrred y del punto de carga (sin hardware).
+# Logica pura de la microrred y del punto de carga (sin hardware).
+#
+# Este modulo decide, a partir de las lecturas, cuanta potencia puede entregar
+# el cargador y en que estado esta la sesion. No importa `machine`, por eso se
+# prueba en CPython con pytest y se ejecuta igual en la Pico W.
+#
+# Balance de potencia (kW):
+#
+#     disponible = limite_red + generacion_solar - demanda_edificio
+#
+#     modo eco    -> solo excedente solar (generacion - demanda)
+#     modo normal -> red + solar, respetando el limite contratado
+#     modo fast   -> como normal, sin limitar por respuesta a la demanda
+#
+# Estados del cargador:
+#
+#     AVAILABLE  sin vehiculo en la plaza
+#     CONNECTED  vehiculo presente, sin sesion
+#     CHARGING   sesion activa entregando potencia (rele cerrado)
+#     PAUSED     sesion activa pero sin potencia suficiente (>= 6 A)
+#     FAULT      parada de emergencia o sobretemperatura (requiere reset)
 
-Este modulo decide, a partir de las lecturas, cuanta potencia puede entregar
-el cargador y en que estado esta la sesion. No importa `machine`, por eso se
-prueba en CPython con pytest y se ejecuta igual en la Pico W.
-
-Balance de potencia (kW):
-
-    disponible = limite_red + generacion_solar - demanda_edificio
-
-    modo eco    -> solo excedente solar (generacion - demanda)
-    modo normal -> red + solar, respetando el limite contratado
-    modo fast   -> como normal, sin limitar por respuesta a la demanda
-
-Estados del cargador:
-
-    AVAILABLE  sin vehiculo en la plaza
-    CONNECTED  vehiculo presente, sin sesion
-    CHARGING   sesion activa entregando potencia (rele cerrado)
-    PAUSED     sesion activa pero sin potencia suficiente (>= 6 A)
-    FAULT      parada de emergencia o sobretemperatura (requiere reset)
-"""
+import config as config
 
 AVAILABLE = "AVAILABLE"
 CONNECTED = "CONNECTED"
@@ -32,7 +33,7 @@ MODES = ("eco", "normal", "fast")
 
 
 def clamp(valor, minimo, maximo):
-    """Limita `valor` al intervalo [minimo, maximo]."""
+    # Limita `valor` al intervalo [minimo, maximo].
     if valor < minimo:
         return minimo
     if valor > maximo:
@@ -41,12 +42,12 @@ def clamp(valor, minimo, maximo):
 
 
 def adc_a_kw(raw, maximo_kw):
-    """Convierte una lectura ADC de 16 bits (0..65535) a kW."""
-    return round(clamp(raw, 0, 65535) / 65535 * maximo_kw, 2)
+    # Convierte una lectura ADC de 16 bits (0..ADC_MAX) a kW.
+    return round(clamp(raw, 0, config.ADC_MAX) / config.ADC_MAX * maximo_kw, 2)
 
 
 class Settings:
-    """Parametros ajustables en caliente por comando."""
+    # Parametros ajustables en caliente por comando.
 
     def __init__(self, cfg):
         self.mode = cfg.DEFAULT_MODE
@@ -71,11 +72,10 @@ class Settings:
 
 
 def power_budget(pv_kw, load_kw, temp_c, s):
-    """Potencia que puede tomar el cargador ahora mismo y el motivo.
-
-    Devuelve (kw, motivo). `motivo` explica el factor que mas limito, para
-    mostrarlo en el LCD y en la nube.
-    """
+    # Potencia que puede tomar el cargador ahora mismo y el motivo.
+    #
+    #     Devuelve (kw, motivo). `motivo` explica el factor que mas limito, para
+    #     mostrarlo en el LCD y en la nube.
     if s.mode == "eco":
         disponible = pv_kw - load_kw
         motivo = "solar"
@@ -100,12 +100,11 @@ def power_budget(pv_kw, load_kw, temp_c, s):
 
 
 class ChargePoint:
-    """Maquina de estados del punto de carga.
-
-    `step()` recibe las lecturas y devuelve la lista de eventos generados
-    (cambios de estado, inicio/fin de sesion, fallas). Los actuadores y la
-    nube reaccionan a esos eventos; esta clase no conoce el hardware.
-    """
+    # Maquina de estados del punto de carga.
+    #
+    #     `step()` recibe las lecturas y devuelve la lista de eventos generados
+    #     (cambios de estado, inicio/fin de sesion, fallas). Los actuadores y la
+    #     nube reaccionan a esos eventos; esta clase no conoce el hardware.
 
     def __init__(self, settings):
         self.s = settings
@@ -124,7 +123,7 @@ class ChargePoint:
 
     # -- ordenes externas (botones, comandos) -------------------------------
     def request_start(self):
-        """Inicia sesion si hay vehiculo y no hay falla. Devuelve (ok, msg)."""
+        # Inicia sesion si hay vehiculo y no hay falla. Devuelve (ok, msg).
         if self.fault_reason:
             return False, "en falla: %s" % self.fault_reason
         if self.state == AVAILABLE:
@@ -138,7 +137,7 @@ class ChargePoint:
         return True, "sesion %d iniciada" % self.session_id
 
     def request_stop(self, motivo="usuario"):
-        """Termina la sesion activa. Devuelve (ok, resumen)."""
+        # Termina la sesion activa. Devuelve (ok, resumen).
         if not self.session_active:
             return False, "no hay sesion activa"
         self.session_active = False
@@ -152,7 +151,7 @@ class ChargePoint:
         return self.request_start()
 
     def trip(self, motivo):
-        """Lleva el cargador a FAULT (parada de emergencia, sobretemperatura)."""
+        # Lleva el cargador a FAULT (parada de emergencia, sobretemperatura).
         resumen = None
         if self.session_active:
             _ok, resumen = self.request_stop(motivo)
@@ -178,7 +177,7 @@ class ChargePoint:
 
     # -- ciclo de control ---------------------------------------------------
     def step(self, pv_kw, load_kw, temp_c, vehicle, dt_s=1.0):
-        """Un ciclo de control. Devuelve lista de (tipo, datos) de eventos."""
+        # Un ciclo de control. Devuelve lista de (tipo, datos) de eventos.
         eventos = []
         s = self.s
 
@@ -234,7 +233,7 @@ class ChargePoint:
         return eventos
 
     def snapshot(self):
-        """Estado resumido para telemetria y pantalla."""
+        # Estado resumido para telemetria y pantalla.
         return {
             "state": self.state,
             "state_code": STATE_CODES[self.state],

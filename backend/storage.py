@@ -1,9 +1,8 @@
-"""Acceso a la base SQLite: guarda telemetria, eventos, comandos y sesiones.
-
-Todas las consultas son parametrizadas. Las inserciones de lecturas y
-eventos son idempotentes (UNIQUE + INSERT OR IGNORE): si el nodo reenvia
-mensajes guardados offline, no se duplican.
-"""
+# Acceso a la base SQLite: guarda telemetria, eventos, comandos y sesiones.
+#
+# Todas las consultas son parametrizadas. Las inserciones de lecturas y
+# eventos son idempotentes (UNIQUE + INSERT OR IGNORE): si el nodo reenvia
+# mensajes guardados offline, no se duplican.
 
 from __future__ import annotations
 

@@ -1,4 +1,4 @@
-"""Pruebas del codificador MQTT del firmware y del backend (SQLite, comandos)."""
+# Pruebas del codificador MQTT del firmware y del backend (SQLite, comandos).
 import asyncio
 import time
 import types

@@ -1,17 +1,16 @@
-"""Integracion con ThingSpeak (MathWorks): canal de datos + TalkBack.
-
-* Canal (8 campos) -> dashboard de visualizacion en tiempo real.
-    field1 Generacion solar (kW)      field5 Temperatura cargador (C)
-    field2 Demanda edificio (kW)      field6 Energia sesion (kWh)
-    field3 Potencia EV (kW)           field7 Estado (0 libre .. 4 falla)
-    field4 Red: import/export (kW)    field8 Limite de red (kW)
-* TalkBack -> cola de comandos escritos en la nube; el backend la consulta
-  cada pocos segundos y reenvia cada comando al nodo por MQTT.
-
-El plan gratuito acepta una actualizacion cada 15 s: se respeta el intervalo
-configurado (20 s por defecto). Sin claves, la nube queda desactivada y el
-sistema funciona igual en local.
-"""
+# Integracion con ThingSpeak (MathWorks): canal de datos + TalkBack.
+#
+# * Canal (8 campos) -> dashboard de visualizacion en tiempo real.
+#     field1 Generacion solar (kW)      field5 Temperatura cargador (C)
+#     field2 Demanda edificio (kW)      field6 Energia sesion (kWh)
+#     field3 Potencia EV (kW)           field7 Estado (0 libre .. 4 falla)
+#     field4 Red: import/export (kW)    field8 Limite de red (kW)
+# * TalkBack -> cola de comandos escritos en la nube; el backend la consulta
+#   cada pocos segundos y reenvia cada comando al nodo por MQTT.
+#
+# El plan gratuito acepta una actualizacion cada 15 s: se respeta el intervalo
+# configurado (20 s por defecto). Sin claves, la nube queda desactivada y el
+# sistema funciona igual en local.
 
 from __future__ import annotations
 
@@ -90,7 +89,7 @@ class ThingSpeak:
         return False
 
     async def siguiente_comando(self) -> str | None:
-        """Ejecuta (consume) el siguiente comando de la cola TalkBack."""
+        # Ejecuta (consume) el siguiente comando de la cola TalkBack.
         if not self.talkback:
             return None
         url = "%s/talkbacks/%s/commands/execute.json" % (self.base, self.cfg.ts_talkback_id)

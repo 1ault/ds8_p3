@@ -1,18 +1,17 @@
-"""Carga el firmware en Wokwi (Chrome headless), lo ejecuta y captura.
-
-Pasos que automatiza:
-  1. Abre un proyecto nuevo "MicroPython on Raspberry Pi Pico W" en wokwi.com
-     (no requiere cuenta).
-  2. Sube los modulos .py y el diagram.json de `firmware/` (Upload file(s)).
-  3. Pulsa Play, lee el monitor serie y ejecuta un guion de interaccion
-     (vehiculo llega, sesion, E-STOP, ...), tomando capturas en cada paso.
-
-Las capturas se hacen con Page.captureScreenshot de Chrome headless: no
-aparece cursor del mouse ni ningun resplandor/overlay.
-
-Uso:
-    python scripts/wokwi_sim.py --guion basico --segundos 60
-"""
+# Carga el firmware en Wokwi (Chrome headless), lo ejecuta y captura.
+#
+# Pasos que automatiza:
+#   1. Abre un proyecto nuevo "MicroPython on Raspberry Pi Pico W" en wokwi.com
+#      (no requiere cuenta).
+#   2. Sube los modulos .py y el diagram.json de `firmware/` (Upload file(s)).
+#   3. Pulsa Play, lee el monitor serie y ejecuta un guion de interaccion
+#      (vehiculo llega, sesion, E-STOP, ...), tomando capturas en cada paso.
+#
+# Las capturas se hacen con Page.captureScreenshot de Chrome headless: no
+# aparece cursor del mouse ni ningun resplandor/overlay.
+#
+# Uso:
+#     python scripts/wokwi_sim.py --guion basico --segundos 60
 
 from __future__ import annotations
 
@@ -45,7 +44,7 @@ class Wokwi:
         self.c = c
 
     async def boton(self, texto=None, aria=None):
-        """Centro de un boton por texto o aria-label."""
+        # Centro de un boton por texto o aria-label.
         return await self.c.js("""(() => {
           const b=[...document.querySelectorAll('button,[role=button],[role=menuitem],li')]
             .find(b => %s);
@@ -55,7 +54,7 @@ class Wokwi:
             if texto else "b.getAttribute('aria-label')===%s" % json.dumps(aria)))
 
     async def subir(self, rutas):
-        """Usa el menu 'Upload file(s)...' interceptando el selector de archivos."""
+        # Usa el menu 'Upload file(s)...' interceptando el selector de archivos.
         await self.c.send("Page.setInterceptFileChooserDialog", enabled=True)
         await self.c.click(211, 64)                    # flecha del menu de archivos
         await asyncio.sleep(0.8)
@@ -84,7 +83,7 @@ class Wokwi:
         return pos
 
     async def fijar_contenido(self, nombre, texto):
-        """Reemplaza el contenido de un archivo abierto en Monaco."""
+        # Reemplaza el contenido de un archivo abierto en Monaco.
         await self.abrir_pestana(nombre)
         return await self.c.js("""(() => {const m=monaco.editor.getModels()
             .find(m=>m.uri.toString().endsWith(':'+%s)); if(!m) return false;
@@ -95,7 +94,7 @@ class Wokwi:
         await self.c.click(*pos)
 
     async def serie(self):
-        """Texto del monitor serie (xterm)."""
+        # Texto del monitor serie (xterm).
         return await self.c.js("""(() => {const rows=document.querySelectorAll('.xterm-rows > div');
             return [...rows].map(r=>r.innerText).join('\\n');})()""") or ""
 

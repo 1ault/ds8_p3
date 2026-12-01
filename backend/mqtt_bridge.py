@@ -1,9 +1,8 @@
-"""Puente MQTT (paho-mqtt) -> asyncio.
-
-paho corre su propio hilo de red; cada mensaje recibido se pasa al bucle de
-asyncio con `call_soon_threadsafe`, de modo que toda la logica (SQLite,
-nube, SSE) ocurre en un solo hilo, sin bloqueos.
-"""
+# Puente MQTT (paho-mqtt) -> asyncio.
+#
+# paho corre su propio hilo de red; cada mensaje recibido se pasa al bucle de
+# asyncio con `call_soon_threadsafe`, de modo que toda la logica (SQLite,
+# nube, SSE) ocurre en un solo hilo, sin bloqueos.
 
 from __future__ import annotations
 

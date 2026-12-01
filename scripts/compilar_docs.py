@@ -1,9 +1,8 @@
-"""Compila los diagramas TikZ (PDF + PNG) y el informe LaTeX.
-
-Uso:
-    python scripts/compilar_docs.py            # diagramas + informe
-    python scripts/compilar_docs.py --diagramas
-"""
+# Compila los diagramas TikZ (PDF + PNG) y el informe LaTeX.
+#
+# Uso:
+#     python scripts/compilar_docs.py            # diagramas + informe
+#     python scripts/compilar_docs.py --diagramas
 import subprocess
 import sys
 from pathlib import Path

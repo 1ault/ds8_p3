@@ -1,15 +1,16 @@
-"""Cliente MQTT 3.1.1 minimo sobre asyncio streams.
-
-Implementa lo que el proyecto necesita: CONNECT con Last Will, SUBSCRIBE,
-PUBLISH en QoS 0 y QoS 1 con confirmacion (PUBACK), PINGREQ para el keepalive
-y reconexion con backoff exponencial. No depende de librerias externas, que en
-MicroPython no existen para MQTT.
-
-La primera mitad del modulo es el *codificador de paquetes* (funciones puras),
-lo que permite probarlo byte a byte sin red.
-"""
+# Cliente MQTT 3.1.1 minimo sobre asyncio streams.
+#
+# Implementa lo que el proyecto necesita: CONNECT con Last Will, SUBSCRIBE,
+# PUBLISH en QoS 0 y QoS 1 con confirmacion (PUBACK), PINGREQ para el keepalive
+# y reconexion con backoff exponencial. No depende de librerias externas, que en
+# MicroPython no existen para MQTT.
+#
+# La primera mitad del modulo es el *codificador de paquetes* (funciones puras),
+# lo que permite probarlo byte a byte sin red.
 
 import asyncio
+
+import config as cfg
 
 # Tipos de paquete (nibble alto del primer byte)
 CONNECT = 1
@@ -29,7 +30,7 @@ _CANCELADO = getattr(asyncio, "CancelledError", ())
 # Codificacion (funciones puras)
 # ---------------------------------------------------------------------------
 def longitud_restante(n):
-    """Codifica la longitud restante en formato variable (1-4 bytes)."""
+    # Codifica la longitud restante en formato variable (1-4 bytes).
     if n < 0 or n > 268435455:
         raise ValueError("longitud fuera de rango MQTT")
     salida = bytearray()
@@ -44,7 +45,7 @@ def longitud_restante(n):
 
 
 def cadena(texto):
-    """Cadena MQTT: 2 bytes de longitud + UTF-8."""
+    # Cadena MQTT: 2 bytes de longitud + UTF-8.
     if isinstance(texto, str):
         datos = texto.encode("utf-8")
     else:
@@ -58,10 +59,10 @@ def _paquete(tipo, cuerpo):
     return bytes([tipo]) + longitud_restante(len(cuerpo)) + cuerpo
 
 
-def encode_connect(client_id, keepalive=30, will_topic=None, will_msg=None,
+def encode_connect(client_id, keepalive=cfg.MQTT_KEEPALIVE_S, will_topic=None, will_msg=None,
                    will_qos=1, will_retain=True, usuario=None, clave=None,
                    clean=True):
-    """Paquete CONNECT completo (protocolo MQTT 3.1.1, nivel 4)."""
+    # Paquete CONNECT completo (protocolo MQTT 3.1.1, nivel 4).
     flags = 0
     if clean:
         flags |= 0x02
@@ -92,7 +93,7 @@ def encode_connect(client_id, keepalive=30, will_topic=None, will_msg=None,
 
 def encode_publish(topic, payload, qos=0, retain=False, packet_id=None,
                    dup=False):
-    """Paquete PUBLISH. Para QoS > 0 exige identificador de paquete."""
+    # Paquete PUBLISH. Para QoS > 0 exige identificador de paquete.
     if isinstance(payload, str):
         payload = payload.encode("utf-8")
     tipo = (PUBLISH << 4) | ((qos & 0x03) << 1)
@@ -109,7 +110,7 @@ def encode_publish(topic, payload, qos=0, retain=False, packet_id=None,
 
 
 def encode_subscribe(packet_id, topicos):
-    """SUSCRIBE con lista de (topico, qos)."""
+    # SUSCRIBE con lista de (topico, qos).
     cuerpo = bytes([packet_id >> 8, packet_id & 0xFF])
     for topico, qos in topicos:
         cuerpo += cadena(topico) + bytes([qos & 0x03])
@@ -157,7 +158,7 @@ def _leer_cadena(cuerpo, pos):
 
 
 async def leer_paquete(lector):
-    """Lee un paquete completo. Devuelve (tipo, flags, cuerpo)."""
+    # Lee un paquete completo. Devuelve (tipo, flags, cuerpo).
     cabeza = await lector.read(1)
     if not cabeza:
         raise ConnectionError("conexion cerrada")
@@ -175,7 +176,7 @@ async def leer_paquete(lector):
 
 
 def parse_publish(flags, cuerpo):
-    """Interpreta un PUBLISH recibido: (topico, payload, qos, retain, id)."""
+    # Interpreta un PUBLISH recibido: (topico, payload, qos, retain, id).
     qos = (flags >> 1) & 0x03
     retain = bool(flags & 0x01)
     topico, pos = _leer_cadena(cuerpo, 0)
@@ -198,15 +199,16 @@ def parse_connack(cuerpo):
 # Cliente
 # ---------------------------------------------------------------------------
 class MqttClient:
-    """Cliente MQTT asincrono con Last Will y QoS 1."""
+    # Cliente MQTT asincrono con Last Will y QoS 1.
 
-    def __init__(self, host, port=1883, client_id="evcharge", keepalive=30,
+    def __init__(self, host, port=cfg.MQTT_PORT, client_id="evcharge",
+                 keepalive=cfg.MQTT_KEEPALIVE_S,
                  tls=False, usuario="", clave="", log=None,
-                 timeout_ack_s=5.0):
+                 timeout_ack_s=cfg.MQTT_ACK_TIMEOUT_S):
         self.host = host
         self.port = port
         self.client_id = client_id
-        self.keepalive = keepalive or 30
+        self.keepalive = keepalive or cfg.MQTT_KEEPALIVE_S
         self.tls = tls
         self.usuario = usuario
         self.clave = clave
@@ -245,7 +247,7 @@ class MqttClient:
 
     # -- ciclo de vida -----------------------------------------------------
     async def conectar(self, will_topic=None, will_msg=None):
-        """Abre el socket, envia CONNECT y espera el CONNACK."""
+        # Abre el socket, envia CONNECT y espera el CONNACK.
         if self.tls:
             import ssl as _ssl
 
@@ -269,7 +271,7 @@ class MqttClient:
 
         try:
             tipo, _flags, cuerpo = await asyncio.wait_for(
-                leer_paquete(self._lector), 10
+                leer_paquete(self._lector), cfg.MQTT_CONNECT_TIMEOUT_S
             )
         except Exception:
             await self.cerrar()
@@ -294,7 +296,7 @@ class MqttClient:
         return True
 
     async def cerrar(self):
-        """Cierra la conexion y detiene las tareas internas."""
+        # Cierra la conexion y detiene las tareas internas.
         self.conectado = False
         for tarea in self._tareas:
             tarea.cancel()
@@ -314,7 +316,7 @@ class MqttClient:
         self._caida.set()
 
     async def esperar_caida(self):
-        """Se bloquea hasta que la conexion se pierda."""
+        # Se bloquea hasta que la conexion se pierda.
         await self._caida.wait()
 
     # -- operaciones -------------------------------------------------------
@@ -335,7 +337,7 @@ class MqttClient:
         return True
 
     async def publicar(self, topic, payload, qos=0, retain=False):
-        """Publica y, en QoS 1, espera el PUBACK."""
+        # Publica y, en QoS 1, espera el PUBACK.
         if not self.conectado:
             raise ConnectionError("sin conexion MQTT")
         packet_id = self._siguiente_id() if qos > 0 else None
@@ -398,7 +400,7 @@ class MqttClient:
                     return
                 await self._enviar(encode_pingreq())
                 self.ultimo_ping += 1
-                if self.ultimo_ping > 3:
+                if self.ultimo_ping > cfg.MQTT_KEEPALIVE_FAIL:
                     self._log("keepalive sin respuesta")
                     self.conectado = False
                     self._caida.set()
@@ -411,13 +413,14 @@ class MqttClient:
 
 
 async def conectar_con_reintentos(cliente, topicos, will_topic=None,
-                                  will_msg="offline", minimo_s=2, maximo_s=60,
+                                  will_msg="offline",
+                                  minimo_s=cfg.MQTT_RETRY_MIN_S,
+                                  maximo_s=cfg.MQTT_RETRY_MAX_S,
                                   log=None, intentos=None):
-    """Conecta y suscribe con backoff exponencial.
-
-    Devuelve True al conectar. Si se alcanza el limite de intentos devuelve
-    False; sin limite, reintenta indefinidamente.
-    """
+    # Conecta y suscribe con backoff exponencial.
+    #
+    #     Devuelve True al conectar. Si se alcanza el limite de intentos devuelve
+    #     False; sin limite, reintenta indefinidamente.
     log = log or (lambda mensaje: None)
     espera = minimo_s
     cuenta = 0

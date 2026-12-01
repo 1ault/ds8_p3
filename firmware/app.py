@@ -1,22 +1,21 @@
-"""Controlador del nodo: programacion orientada a eventos.
-
-Fuentes de eventos y como se atienden:
-
-  +------------------------+-------------------------------+------------------+
-  | Fuente                 | Mecanismo                     | Consumidor       |
-  +------------------------+-------------------------------+------------------+
-  | Pulsador E-STOP        | IRQ de hardware (flanco bajo) | _task_irq        |
-  | Pulsador de sesion     | IRQ de hardware (flanco bajo) | _task_irq        |
-  | Muestreo de sensores   | machine.Timer periodico 1 Hz  | _task_control    |
-  | Comandos MQTT          | callback del cliente MQTT     | _handle_command  |
-  | Perdida de WiFi/MQTT   | asyncio.Event del cliente     | _task_network    |
-  +------------------------+-------------------------------+------------------+
-
-Las rutinas de interrupcion (ISR) solo anotan el evento y despiertan una
-`asyncio.ThreadSafeFlag`: todo el trabajo real ocurre fuera de la ISR, en
-tareas cooperativas de asyncio. Asi el sistema reacciona en milisegundos sin
-bloquear el ciclo de control ni la red.
-"""
+# Controlador del nodo: programacion orientada a eventos.
+#
+# Fuentes de eventos y como se atienden:
+#
+#   +------------------------+-------------------------------+------------------+
+#   | Fuente                 | Mecanismo                     | Consumidor       |
+#   +------------------------+-------------------------------+------------------+
+#   | Pulsador E-STOP        | IRQ de hardware (flanco bajo) | _task_irq        |
+#   | Pulsador de sesion     | IRQ de hardware (flanco bajo) | _task_irq        |
+#   | Muestreo de sensores   | machine.Timer periodico 1 Hz  | _task_control    |
+#   | Comandos MQTT          | callback del cliente MQTT     | _handle_command  |
+#   | Perdida de WiFi/MQTT   | asyncio.Event del cliente     | _task_network    |
+#   +------------------------+-------------------------------+------------------+
+#
+# Las rutinas de interrupcion (ISR) solo anotan el evento y despiertan una
+# `asyncio.ThreadSafeFlag`: todo el trabajo real ocurre fuera de la ISR, en
+# tareas cooperativas de asyncio. Asi el sistema reacciona en milisegundos sin
+# bloquear el ciclo de control ni la red.
 
 import asyncio
 import json
@@ -40,7 +39,7 @@ def log(msg):
 
 
 class App:
-    """Ensambla sensores, actuadores, logica, almacenamiento y red."""
+    # Ensambla sensores, actuadores, logica, almacenamiento y red.
 
     def __init__(self):
         log("arranque firmware %s (%s)" % (cfg.FIRMWARE_VERSION, cfg.DEVICE_ID))
@@ -67,7 +66,8 @@ class App:
         self.lock = ConnectorLock(cfg.PIN_SERVO)
         self.led = StatusLed(cfg.PIN_RGB_R, cfg.PIN_RGB_G, cfg.PIN_RGB_B)
         self.buzzer = Buzzer(cfg.PIN_BUZZER)
-        i2c = I2C(0, sda=Pin(cfg.PIN_I2C_SDA), scl=Pin(cfg.PIN_I2C_SCL), freq=100000)
+        i2c = I2C(0, sda=Pin(cfg.PIN_I2C_SDA), scl=Pin(cfg.PIN_I2C_SCL),
+                  freq=cfg.I2C_FREQ_HZ)
         self.display = Display(i2c, cfg.LCD_ADDR)
         log("LCD %s" % ("listo en 0x%02X" % cfg.LCD_ADDR if self.display.ok() else "no encontrado"))
         self.led.show("BOOT")
@@ -78,6 +78,7 @@ class App:
         self.mqtt = MqttClient(cfg.MQTT_HOST, cfg.MQTT_PORT,
                                client_id="ds8-%s-%08x" % (cfg.DEVICE_ID, _rand32()),
                                keepalive=cfg.MQTT_KEEPALIVE_S,
+                               timeout_ack_s=cfg.MQTT_ACK_TIMEOUT_S,
                                usuario=cfg.MQTT_USER, clave=cfg.MQTT_PASSWORD, log=log)
         self.mqtt.on_message = self._on_mqtt_message
 
@@ -99,7 +100,7 @@ class App:
 
     # ------------------------------------------------------------------ ISR
     def _isr(self, nombre):
-        """Codigo de interrupcion: minimo, sin asignar memoria grande."""
+        # Codigo de interrupcion: minimo, sin asignar memoria grande.
         ahora = time.ticks_ms()
         previo = self._last_irq_ms.get(nombre, 0)
         if time.ticks_diff(ahora, previo) < cfg.DEBOUNCE_MS:
@@ -130,7 +131,7 @@ class App:
         return payload
 
     def publish(self, topic, payload, qos=0, retain=False, queue=True):
-        """Publica si hay broker; si no, guarda en la cola local."""
+        # Publica si hay broker; si no, guarda en la cola local.
         datos = json.dumps(payload)
         if self.mqtt.conectado:
             asyncio.create_task(self._safe_publish(topic, datos, qos, retain, queue))
@@ -148,7 +149,7 @@ class App:
                 self.store.enqueue(topic, datos)
 
     def emit_event(self, tipo, datos=None, nivel="info"):
-        """Evento de dominio: flash + MQTT (QoS 1) + consola."""
+        # Evento de dominio: flash + MQTT (QoS 1) + consola.
         reg = self._stamp({"type": tipo, "level": nivel, "data": datos or {}})
         self.store.log_event(reg)
         self.publish(cfg.T_EVENTS, reg, qos=1)
@@ -177,10 +178,12 @@ class App:
             if tipo == "state":
                 self.emit_event("state", datos)
                 if datos["to"] == microgrid.CHARGING:
-                    asyncio.create_task(self.buzzer.beep(2400, 80, 2))
+                    asyncio.create_task(self.buzzer.beep(
+                        cfg.BEEP_START_HZ, cfg.BEEP_START_MS, cfg.BEEP_START_N))
             elif tipo == "session_end":
                 self.emit_event("session_end", datos)
-                asyncio.create_task(self.buzzer.beep(1500, 150, 1))
+                asyncio.create_task(self.buzzer.beep(
+                    cfg.BEEP_STOP_HZ, cfg.BEEP_STOP_MS))
             elif tipo == "fault":
                 self.emit_event("fault", datos, "critical")
             elif tipo == "grid_overload":
@@ -189,18 +192,19 @@ class App:
                 self.emit_event(tipo, datos)
 
     async def _task_control(self):
-        """Ciclo de control disparado por el Timer de hardware (1 Hz)."""
+        # Ciclo de control disparado por el Timer de hardware (1 Hz).
         while True:
             await self._tick_flag.wait()
             self._tick += 1
             r = self._read_sensors()
             self.reading = r
             eventos = self.cp.step(r["pv_kw"], r["load_kw"], r["temp_c"],
-                                   r["vehicle"], cfg.SAMPLE_MS / 1000)
+                                   r["vehicle"], cfg.SAMPLE_MS / cfg.MS_PER_S)
             self._handle_domain_events(eventos)
             self._apply_actuators()
             snap = self.cp.snapshot()
-            self.display.render(snap, r["pv_kw"], r["load_kw"], (self._tick // 4) % 2)
+            self.display.render(snap, r["pv_kw"], r["load_kw"],
+                                (self._tick // cfg.LCD_PAGE_TICKS) % 2)
 
             if self._tick % cfg.TELEMETRY_S == 0:
                 self._publish_telemetry(r, snap)
@@ -249,7 +253,7 @@ class App:
 
     # ---------------------------------------------------------- interrupts
     async def _task_irq(self):
-        """Atiende los eventos anotados por las ISR de los pulsadores."""
+        # Atiende los eventos anotados por las ISR de los pulsadores.
         while True:
             await self._irq_flag.wait()
             while self._pending_irq:
@@ -274,10 +278,12 @@ class App:
                         elif ok:
                             self.emit_event("session_start",
                                             {"source": "boton", "session": self.cp.session_id})
-                            asyncio.create_task(self.buzzer.beep(2000, 100, 1))
+                            asyncio.create_task(self.buzzer.beep(
+                                cfg.BEEP_OK_HZ, cfg.BEEP_OK_MS))
                         else:
                             self.emit_event("session_denied", {"source": "boton", "msg": res}, "warning")
-                            asyncio.create_task(self.buzzer.beep(600, 300, 1))
+                            asyncio.create_task(self.buzzer.beep(
+                                cfg.BEEP_DENIED_HZ, cfg.BEEP_DENIED_MS))
 
     # ------------------------------------------------------------ comandos
     def _on_mqtt_message(self, topic, payload, _qos, _retain):
@@ -304,14 +310,15 @@ class App:
         log("comando %s (%s) -> %s %s" % (cmd, source, "OK" if ok else "RECHAZADO", result))
 
     def execute(self, cmd, args):
-        """Ejecuta un comando de la nube. Devuelve (ok, resultado)."""
+        # Ejecuta un comando de la nube. Devuelve (ok, resultado).
         s = self.settings
         if cmd == "ping":
-            return True, {"uptime_s": time.ticks_ms() // 1000, "free": _mem_free()}
+            return True, {"uptime_s": time.ticks_ms() // cfg.MS_PER_S,
+                          "free": _mem_free()}
         if cmd == "start":
             ok, msg = self.cp.request_start()
             if ok:
-                asyncio.create_task(self.buzzer.beep(2000, 100, 1))
+                asyncio.create_task(self.buzzer.beep(cfg.BEEP_OK_HZ, cfg.BEEP_OK_MS))
             return ok, msg
         if cmd == "stop":
             ok, res = self.cp.request_stop("remoto")
@@ -369,16 +376,16 @@ class App:
 
     # --------------------------------------------------------------- red
     async def _task_network(self):
-        """Mantiene WiFi + NTP + MQTT con reconexion y vacia la cola local."""
-        espera = 2
+        # Mantiene WiFi + NTP + MQTT con reconexion y vacia la cola local.
+        espera = cfg.MQTT_RETRY_MIN_S
         while True:
             if not self.wifi.conectado():
                 self.display.text("Conectando WiFi", cfg.WIFI_SSID)
                 if not await self.wifi.conectar():
                     await asyncio.sleep(espera)
-                    espera = min(espera * 2, 60)
+                    espera = min(espera * 2, cfg.MQTT_RETRY_MAX_S)
                     continue
-                espera = 2
+                espera = cfg.MQTT_RETRY_MIN_S
             if not self.clock.synced:
                 if self.clock.sync_any(cfg.NTP_HOST):
                     ts, iso = self.clock.now()
@@ -389,9 +396,9 @@ class App:
             ok = await conectar_con_reintentos(
                 self.mqtt, [(cfg.T_CMD, 1)], will_topic=cfg.T_STATUS,
                 will_msg=json.dumps({"device": cfg.DEVICE_ID, "online": False}),
-                log=log, intentos=5)
+                log=log, intentos=cfg.MQTT_CONNECT_ATTEMPTS)
             if not ok:
-                await asyncio.sleep(5)
+                await asyncio.sleep(cfg.MQTT_RETRY_PAUSE_S)
                 continue
 
             await self.mqtt.publicar(cfg.T_STATUS, json.dumps(
@@ -439,7 +446,7 @@ class App:
 
 
 def _rand32():
-    """Identificador aleatorio para el client_id MQTT (evita choques entre corridas)."""
+    # Identificador aleatorio para el client_id MQTT (evita choques entre corridas).
     import os
 
     b = os.urandom(4)

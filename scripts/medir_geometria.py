@@ -1,11 +1,10 @@
-"""Mide en Wokwi la posicion de los pines (breadboard, Pico W y componentes).
-
-Recorre el DOM (incluidos shadow roots) buscando los elementos wokwi-* y lee
-su `pinInfo` (coordenadas de cada pin en unidades del diagrama). Con eso se
-coloca la Pico W y los componentes exactamente sobre los agujeros.
-
-Salida: .tmp/geometria.json
-"""
+# Mide en Wokwi la posicion de los pines (breadboard, Pico W y componentes).
+#
+# Recorre el DOM (incluidos shadow roots) buscando los elementos wokwi-* y lee
+# su `pinInfo` (coordenadas de cada pin en unidades del diagrama). Con eso se
+# coloca la Pico W y los componentes exactamente sobre los agujeros.
+#
+# Salida: .tmp/geometria.json
 import asyncio
 import json
 import sys
