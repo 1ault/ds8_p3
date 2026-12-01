@@ -2,4 +2,3 @@
 # Lo que aporta cada dependencia:
 aiohttp==3.14.5          # servidor web asincrono (API REST + SSE) y cliente HTTPS hacia ThingSpeak
 paho-mqtt==2.2.0         # puente MQTT con el broker HiveMQ (telemetry, events, ack / cmd)
-python-dotenv==1.2.4     # carga la configuracion y las claves de ThingSpeak desde .env

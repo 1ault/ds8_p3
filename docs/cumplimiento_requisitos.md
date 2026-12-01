@@ -45,7 +45,7 @@ firmware en Wokwi con WiFi, LCD y telemetría.
 | Código fuente en GitHub | ✅ | <https://github.com/1ault/ds8_p3> (rama `main`) |
 | Código fuente en Teams | ⏳ lo sube el estudiante | `entregables/` |
 | `README.md` | ✅ | [`README.md`](../README.md) |
-| `requirements.txt` con lo aportado | ⚠️ | [`requirements.txt`](../requirements.txt); `python-dotenv` figura pero no se usa |
+| `requirements.txt` con lo aportado | ✅ | [`requirements.txt`](../requirements.txt); aiohttp y paho-mqtt |
 | Scripts SQL | ✅ | [`sql/schema.sql`](../sql/schema.sql), [`sql/consultas.sql`](../sql/consultas.sql) |
 | Diagrama de arquitectura | ✅ | [`docs/img/arquitectura.png`](img/arquitectura.png) + [`arquitectura.md`](arquitectura.md) |
 | Diagrama de flujo de datos | ✅ | [`docs/img/flujo_datos.png`](img/flujo_datos.png) + [`flujo_datos.md`](flujo_datos.md) |
@@ -107,7 +107,6 @@ Hay guion en [`guia_demo.md`](guia_demo.md), pero faltan:
 ### 4.5 Otras mejoras
 
 - Persistir `set_mode`, `set_limit` y `demand_response` en flash.
-- Quitar `python-dotenv` de `requirements.txt` o usarlo.
 - Rotar las claves de ThingSpeak si estuvieron expuestas.
 - Añadir CI (`pytest`) y pruebas de integración.
 - Autenticación del panel si se expone fuera de `127.0.0.1`.

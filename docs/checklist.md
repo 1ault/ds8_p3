@@ -15,7 +15,7 @@ Verificación punto por punto del enunciado del curso
 |---|---|---|
 | Mínimo 3 sensores diferentes | ✅ **4** | DHT22, LDR, potenciómetro y HC-SR04 en `firmware/sensors.py` |
 | Mínimo 3 actuadores diferentes | ✅ **5** | servo, LED RGB, buzzer, LCD y LED de salida; el relé del diseño de referencia falta en el diagrama actual (⚠️) |
-| Código Python modular y documentado | ✅ | 11 módulos de firmware + 8 de backend, con docstrings |
+| Código Python modular y documentado | ✅ | 11 módulos de firmware + 8 de backend, sin docstrings y con comentarios `#` |
 | GPIO con librerías apropiadas | ✅ | `machine`, `dht`, `network`, `time_pulse_us` |
 | Lectura de sensores en tiempo real | ✅ | Timer de 1 Hz, DHT con caché, HC-SR04 con timeout |
 | Control de actuadores | ✅ | `app.py::_apply_actuators`, `actuators.py` |
@@ -39,7 +39,7 @@ Verificación punto por punto del enunciado del curso
 | Código fuente en GitHub | ✅ | <https://github.com/1ault/ds8_p3> |
 | Código fuente en Teams | ⏳ | subir el ZIP de `entregables/` |
 | README | ✅ | [`README.md`](../README.md) |
-| `requirements.txt` | ⚠️ | [`requirements.txt`](../requirements.txt); `python-dotenv` no se usa |
+| `requirements.txt` | ✅ | [`requirements.txt`](../requirements.txt); solo aiohttp y paho-mqtt |
 | Scripts SQL | ✅ | [`sql/schema.sql`](../sql/schema.sql), [`sql/consultas.sql`](../sql/consultas.sql) |
 | Diagrama de arquitectura | ✅ | [`docs/img/arquitectura.png`](img/arquitectura.png) |
 | Diagrama de flujo de datos | ✅ | [`docs/img/flujo_datos.png`](img/flujo_datos.png) |
