@@ -27,8 +27,6 @@ import time
 
 import machine
 
-time.sleep(0.1)  # da tiempo a que el USB/serie este listo
-
 
 def safe_state():
     # Abre el contactor y apaga el LED ante cualquier error fatal.
@@ -53,21 +51,42 @@ def wifi_inicial():
                 lambda m: print("[ev] " + m)).conectar_bloqueante(cfg.WIFI_TIMEOUT_S)
 
 
-try:
-    wifi_inicial()
-    from app import App
+def main():
+    # Arranca el nodo una sola vez, cuando main.py es el programa principal.
+    time.sleep(0.1)  # da tiempo a que el USB/serie este listo
+    try:
+        wifi_inicial()
+        from app import App
 
-    # Libera la memoria temporal que dejo la compilacion de los .py.
-    gc.collect()
-    asyncio.run(App().run())
-except KeyboardInterrupt:
-    safe_state()
-    print("[ev] detenido por el usuario")
-except Exception as exc:  # noqa: BLE001
-    import sys
+        # Libera la memoria temporal que dejo la compilacion de los .py.
+        gc.collect()
+        asyncio.run(App().run())
+    except KeyboardInterrupt:
+        safe_state()
+        print("[ev] detenido por el usuario")
+    except Exception as exc:  # noqa: BLE001
+        import sys
 
-    safe_state()
-    print("[ev] ERROR FATAL:", exc)
-    sys.print_exception(exc)
-    time.sleep(5)
-    machine.reset()
+        safe_state()
+        print("[ev] ERROR FATAL:", exc)
+        sys.print_exception(exc)
+        time.sleep(5)
+        machine.reset()
+
+
+# ---------------------------------------------------------------------------
+# Punto de entrada del programa
+# ---------------------------------------------------------------------------
+# ``__name__`` es un dunder: un nombre con doble guion bajo a cada lado
+# ("double underscore" en ingles). Python lo crea en cada archivo y le asigna:
+#   * "__main__" si el archivo se ejecuta directamente
+#     (Wokwi al pulsar Play, o ``python main.py`` desde la consola);
+#   * el nombre del modulo ("main") si otro archivo hace ``import main``.
+#
+# La comparacion ``__name__ == "__main__"`` se conoce como el bloque
+# "if __name__ == '__main__'" (en la documentacion, "top-level code
+# environment"). No es una funcion ni una palabra reservada: es un idiom.
+# Sirve para que el nodo arranque solo cuando este archivo es el programa
+# principal, y no cuando se importa desde las pruebas o el REPL.
+if __name__ == "__main__":
+    main()
