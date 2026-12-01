@@ -12,6 +12,8 @@
 from __future__ import annotations
 
 import asyncio
+import base64
+import hmac
 import json
 import logging
 import signal
@@ -111,9 +113,35 @@ class Servicio:
 
 
 # ------------------------------------------------------------------- web
+def _credenciales_ok(cfg, cabecera):
+    # Sin PANEL_PASSWORD el panel queda abierto (solo para desarrollo local).
+    if not cfg.panel_password:
+        return True
+    if not cabecera or not cabecera.startswith("Basic "):
+        return False
+    try:
+        usuario, _, clave = base64.b64decode(cabecera[6:].strip()).decode("utf-8").partition(":")
+    except (ValueError, UnicodeDecodeError):
+        return False
+    return (hmac.compare_digest(usuario, cfg.panel_user)
+            and hmac.compare_digest(clave, cfg.panel_password))
+
+
 def crear_app(srv: Servicio) -> web.Application:
-    app = web.Application()
+    @web.middleware
+    async def exigir_auth(request, handler):
+        if _credenciales_ok(srv.cfg, request.headers.get("Authorization", "")):
+            return await handler(request)
+        return web.Response(
+            status=401,
+            text="EV SmartCharge: autenticacion requerida\n",
+            headers={"WWW-Authenticate": 'Basic realm="EV SmartCharge"'},
+        )
+
+    app = web.Application(middlewares=[exigir_auth])
     rutas = web.RouteTableDef()
+    if not srv.cfg.panel_password:
+        log.warning("panel sin autenticacion (define PANEL_PASSWORD en .env)")
 
     @rutas.get("/")
     async def index(_r):
@@ -181,6 +209,8 @@ async def principal():
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)-8s %(message)s",
                         datefmt="%H:%M:%S")
     cfg = config.cargar()
+    if not cfg.panel_password and cfg.web_host not in ("127.0.0.1", "localhost"):
+        raise SystemExit("PANEL_PASSWORD es obligatorio si WEB_HOST no es local")
     srv = Servicio(cfg)
     await srv.iniciar()
     log.info("SQLite en %s | nube ThingSpeak %s | TalkBack %s", cfg.db_path,
