@@ -269,7 +269,6 @@ MQTT, LCD, sensores y tareas activas. Detalle en
 | [`docs/plataforma_nube.md`](docs/plataforma_nube.md) | ThingSpeak y TalkBack |
 | [`docs/circuito.md`](docs/circuito.md) | pines, colores y hardware real |
 | [`docs/instalacion.md`](docs/instalacion.md) | puesta en marcha y problemas |
-| [`docs/seguridad.md`](docs/seguridad.md) | auth del panel, TLS del backend, broker privado y alcance de OCPP/OTA |
 | [`docs/guia_demo.md`](docs/guia_demo.md) | guion de sustentación y preguntas |
 | [`docs/entender_el_proyecto.md`](docs/entender_el_proyecto.md) | recorrido completo para alguien nuevo |
 | [`docs/cumplimiento_requisitos.md`](docs/cumplimiento_requisitos.md) | requisito del PDF → evidencia |
@@ -347,8 +346,8 @@ El informe se regenera con:
 |---|---|---|
 | **Falta el relé** | el `diagram.json` actual no tiene `relay1`: GP2 enciende el LED directo, pero el firmware espera un contactor | agregar `wokwi-relay-module` y cablear `IN→GP2`, `COM→3V3`, `NO→LED` |
 | **Ajustes en RAM** | `set_mode`, `set_limit` y `demand_response` se pierden al reiniciar la Pico; vuelven a `config.py` | guardar esos valores en `estado.json` y recargarlos al arrancar |
-| **Broker público** | sigue siendo el de demo; el backend ya soporta TLS/usuario, pero el firmware aún no hace TLS | broker privado + `MQTT_TLS=1` y fase 2 de TLS en `mqtt_client.py` |
-| **Panel** | ya tiene Basic auth opcional con `PANEL_PASSWORD`; sigue usando `innerHTML` con datos MQTT | definir la clave y pintar con `textContent` |
+| **Broker público** | cualquiera con el prefijo MQTT puede publicar; no hay TLS ni credenciales | broker propio con TLS 8883 y usuario/clave |
+| **Panel sin auth + `innerHTML`** | el panel es local, pero un mensaje MQTT malicioso podría inyectar HTML/JS | autenticación y pintar con `textContent` |
 | **Capturas/ZIP viejos** | `wokwi_01..10` y el ZIP muestran/contienen el layout full-board anterior, no el diagrama actual | regenerar con el layout definitivo |
 | **Sin CI ni integración** | solo hay 23 pruebas unitarias; no se prueba `app.py`, SSE ni TalkBack en CI | workflow de pytest y pruebas de integración |
 

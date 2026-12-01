@@ -25,11 +25,6 @@ class MqttBridge:
         self.recibidos = 0
         self.cliente = mqtt.Client(mqtt.CallbackAPIVersion.VERSION2,
                                    client_id="ds8-evcharge-backend-%d" % int(time.time()))
-        if cfg.mqtt_tls:
-            if cfg.mqtt_ca_cert:
-                self.cliente.tls_set(ca_certs=cfg.mqtt_ca_cert)
-            else:
-                self.cliente.tls_set()
         if cfg.mqtt_user:
             self.cliente.username_pw_set(cfg.mqtt_user, cfg.mqtt_password)
         self.cliente.on_connect = self._on_connect
