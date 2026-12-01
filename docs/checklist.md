@@ -14,7 +14,7 @@ Verificación punto por punto del enunciado del curso
 | Requisito | Estado | Dónde se cumple |
 |---|---|---|
 | Mínimo 3 sensores diferentes | ✅ **4** | DHT22, LDR, potenciómetro y HC-SR04 en `firmware/sensors.py` |
-| Mínimo 3 actuadores diferentes | ✅ **5** | relé, servo, LED RGB, buzzer y LCD; el relé ya está en el diagrama full-board |
+| Mínimo 3 actuadores diferentes | ✅ **5** | relé, servo, LED RGB, buzzer y LCD; el relé ya está en el diagrama actual |
 | Código Python modular y documentado | ✅ | 11 módulos de firmware + 8 de backend, sin docstrings y con comentarios `#` |
 | GPIO con librerías apropiadas | ✅ | `machine`, `dht`, `network`, `time_pulse_us` |
 | Lectura de sensores en tiempo real | ✅ | Timer de 1 Hz, DHT con caché, HC-SR04 con timeout |
@@ -45,12 +45,12 @@ Verificación punto por punto del enunciado del curso
 | Diagrama de flujo de datos | ✅ | [`docs/img/flujo_datos.png`](img/flujo_datos.png) |
 | Diagrama del modelo de datos | ✅ | [`docs/img/modelo_datos.png`](img/modelo_datos.png) |
 | Diagrama de la FSM | ✅ | [`docs/img/fsm.png`](img/fsm.png) |
-| Capturas del circuito | ⚠️ | `docs/capturas/wokwi_*.png` usan el layout full-board, pero son del 28/11 |
-| ZIP del proyecto Wokwi | ⚠️ | `entregables/Wokwi_EV_SmartCharge_PicoW.zip` (28/11; mismo layout) |
+| Capturas del circuito | ⚠️ | `docs/capturas/wokwi_*.png` y el ZIP son del 28/11, layout full-board |
+| ZIP del proyecto Wokwi | ⚠️ | `entregables/Wokwi_EV_SmartCharge_PicoW.zip` (28/11; full-board) |
 | Documentación de arquitectura | ✅ | [`arquitectura.md`](arquitectura.md) |
 | Documentación de flujo de datos | ✅ | [`flujo_datos.md`](flujo_datos.md) |
 | Documentación de la nube | ✅ | [`plataforma_nube.md`](plataforma_nube.md) |
-| Informe técnico | ⚠️ | [`docs/latex/informe.pdf`](latex/informe.pdf): full-board con relé |
+| Informe técnico | ⚠️ | [`docs/latex/informe.pdf`](latex/informe.pdf): full-board, no el half-board actual |
 | Sustentación oral | ⏳ | [`guia_demo.md`](guia_demo.md); faltan diapositivas y ensayo |
 
 ---
@@ -69,10 +69,10 @@ Verificación punto por punto del enunciado del curso
 
 ## 4. Antes de entregar (orden recomendado)
 
-1. **Circuito.** ✅ layout full-board de 19 partes/98 conexiones con relé;
-   `python scripts/validar_circuito.py` termina sin fallos.
+1. **Circuito.** ✅ half-board de 19 partes/55 conexiones con relé; arranca en
+   Wokwi. El validador marca 107 fallos de orden (rotaciones/solapes previos).
 2. **Regenerar artefactos.** Capturas de Wokwi, ZIP de `entregables/` y
-   `informe.pdf` con la última versión del firmware.
+   `informe.pdf` con el half-board actual (hoy son full-board).
 3. **Pruebas.** `.venv\Scripts\python -m pytest -q` → **23 passed**.
 4. **Wokwi.** Arranque con WiFi, LCD en `0x27` y telemetría.
 5. **Backend.** `python -m backend.main`, panel en <http://127.0.0.1:8000>,

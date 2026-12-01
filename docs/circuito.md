@@ -5,10 +5,10 @@ Se genera con [`scripts/generar_diagrama.py`](../scripts/generar_diagrama.py) y 
 valida con [`scripts/validar_circuito.py`](../scripts/validar_circuito.py).
 
 > **Estado del repositorio (01/12/2026).** El `diagram.json` actual es el
-> **layout full-board de dos breadboards de 830 puntos, 19 partes y 98
-> conexiones, con relé**. Pasa `scripts/validar_circuito.py` sin fallos y
-> coincide con el informe. Solo queda regenerar capturas/ZIP/PDF con la última
-> versión del firmware. Ver [`checklist.md`](checklist.md).
+> **half-board de 19 partes y 55 conexiones, con relé**. Arranca en Wokwi; el
+> validador marca 107 fallos de orden porque el layout tiene botones y
+> resistencias girados y varios solapes. El informe, el ZIP y las capturas
+> `wokwi_01..10` son del full-board. Ver [`checklist.md`](checklist.md).
 
 ## Reglas de disposición
 

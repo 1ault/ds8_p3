@@ -283,7 +283,7 @@ tareas asíncronas activos.
   reiniciar la Pico vuelven a `config.py`. Es una mejora pendiente.
 - No hay OTA ni watchdog de hardware; el nodo reinicia con el botón o con el
   firmware.
-- El relé ya está en el diagrama full-board de 19 partes/98 conexiones.
+- El relé ya está en el half-board actual de 19 partes/55 conexiones.
 
 ---
 

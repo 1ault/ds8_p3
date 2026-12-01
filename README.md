@@ -115,9 +115,10 @@ ds8_p3/
 
 ![Circuito actual](docs/capturas/wokwi_00_circuito_actual.png)
 
-*Dos breadboards de 830 puntos, 19 partes y 98 conexiones, con relé. Es el
-layout de [`firmware/diagram.json`](firmware/diagram.json), pasa
-`scripts/validar_circuito.py` sin fallos y coincide con el informe.*
+*Dos half breadboards, 19 partes y 55 conexiones, con relé. Es el layout que
+elegiste y está en [`firmware/diagram.json`](firmware/diagram.json). El
+validador marca 107 fallos de orden (botones/resistencias girados y solapes)
+que ya tenía el half-board; no los introduce el relé.*
 
 | Componente | Pines | GPIO |
 |---|---|---|
@@ -133,10 +134,10 @@ layout de [`firmware/diagram.json`](firmware/diagram.json), pasa
 | Buzzer | + · − | **GP6** (PWM) · GND |
 | LCD 16×2 I²C | VCC · GND · SDA · SCL | 3V3 · GND · **GP4** · **GP5** |
 
-> **Estado del circuito.** El `diagram.json` actual es el layout full-board de
-> **19 partes y 98 conexiones, con relé**; el validador no reporta problemas.
-> El informe y el ZIP son del 28/11 pero usan el mismo layout; solo falta
-> regenerarlos con la versión actual del firmware. Ver
+> **Estado del circuito.** El `diagram.json` actual es el **half-board de 19
+> partes y 55 conexiones, con relé**. El informe, el ZIP y las capturas
+> `wokwi_01..10` son del layout full-board, así que hay que regenerarlos o
+> aceptar que la documentación gráfica no coincide con este diagrama. Ver
 > [`docs/checklist.md`](docs/checklist.md).
 
 Los pines, colores y notas de hardware real están en
@@ -213,9 +214,10 @@ sqlite3 data/evcharge.db < sql/consultas.sql
 | **Copia cableada de referencia** | <https://wokwi.com/projects/481987487162024961> | 19 partes, 98 conexiones, con relé y firmware; ejecuta |
 | **Solo circuito de referencia** | <https://wokwi.com/projects/481987387493791745> | 19 partes/98 conexiones, sin código |
 
-El diagrama **actual** del repo es el full-board de 19 partes/98 conexiones con
-relé y coincide con la **copia cableada de referencia**; la base del estudiante
-sigue siendo el proyecto de 14 partes/8 conexiones sin cablear.
+El diagrama **actual** del repo es el **half-board de 19 partes/55 conexiones
+con relé**; no tiene proyecto guardado en Wokwi. La copia cableada de
+referencia es el full-board de 19 partes/98 conexiones, y la base del
+estudiante sigue siendo el proyecto de 14 partes/8 conexiones sin cablear.
 
 ---
 
@@ -334,7 +336,8 @@ El informe se regenera con:
 | **Ajustes en RAM** | `set_mode`, `set_limit` y `demand_response` se pierden al reiniciar la Pico; vuelven a `config.py` | guardar esos valores en `estado.json` y recargarlos al arrancar |
 | **Broker público** | es el recomendado para el curso (`broker.hivemq.com:1883`); no tiene auth/TLS, así que no se usan datos reales | si se quiere cerrar: broker privado + `MQTT_TLS=1` y fase 2 de TLS en `mqtt_client.py` |
 | **Panel** | ya tiene Basic auth con `PANEL_PASSWORD`; sigue usando `innerHTML` con datos MQTT | pintar con `textContent` |
-| **Capturas/ZIP viejos** | `wokwi_01..10` y el ZIP son del 28/11; ya usan el mismo layout full-board, pero no la última versión del firmware | regenerarlos con el commit actual |
+| **Orden del half-board** | el layout actual tiene botones/resistencias girados y solapes; el validador marca 107 fallos de orden | limpiar el half-board o volver al full-board que sí valida |
+| **Capturas/ZIP viejos** | `wokwi_01..10`, el ZIP y el informe son del layout full-board, no del half-board actual | regenerarlos con el diagrama actual |
 | **Sin CI ni integración** | solo hay 23 pruebas unitarias; no se prueba `app.py`, SSE ni TalkBack en CI | workflow de pytest y pruebas de integración |
 
 Ninguna de estas limitaciones impide la demo local, pero sí deben declararse

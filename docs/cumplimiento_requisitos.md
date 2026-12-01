@@ -52,7 +52,7 @@ firmware en Wokwi con WiFi, LCD y telemetría.
 | Diagrama del modelo de datos | ✅ | [`docs/img/modelo_datos.png`](img/modelo_datos.png) + [`base_datos.md`](base_datos.md) |
 | Diagrama de la FSM | ✅ | [`docs/img/fsm.png`](img/fsm.png) |
 | Capturas del circuito | ⚠️ desactualizadas | `docs/capturas/wokwi_*.png` son del layout full-board del 28/11 |
-| ZIP del proyecto Wokwi | ⚠️ desactualizado | `entregables/Wokwi_EV_SmartCharge_PicoW.zip` (28/11) |
+| ZIP del proyecto Wokwi | ⚠️ desactualizado | `entregables/Wokwi_EV_SmartCharge_PicoW.zip` (28/11, full-board) |
 | Documentación de arquitectura IoT | ✅ | [`arquitectura.md`](arquitectura.md) |
 | Documentación de flujo de datos | ✅ | [`flujo_datos.md`](flujo_datos.md) |
 | Documentación de la plataforma Cloud | ✅ | [`plataforma_nube.md`](plataforma_nube.md) |
@@ -65,18 +65,19 @@ firmware en Wokwi con WiFi, LCD y telemetría.
 
 ### 4.1 Circuito
 
-El `diagram.json` actual es el layout **full-board de 19 partes y 98
-conexiones, con `relay1`**. `python scripts/validar_circuito.py` termina sin
-fallos y el relé coincide con `Contactor(PIN_RELAY)`.
+El `diagram.json` actual es el **half-board de 19 partes y 55 conexiones, con
+`relay1`**. Arranca en Wokwi y el relé coincide con `Contactor(PIN_RELAY)`;
+`scripts/validar_circuito.py` marca 107 fallos de orden (rotaciones y solapes
+previos del half-board).
 
 ### 4.2 Informe, ZIP y capturas
 
-- `informe.pdf`: 28/11 19:51, layout full-board con relé (coincide en diseño).
-- ZIP de Wokwi: 28/11 19:50 (mismo layout, firmware anterior).
-- `diagram.json`: layout full-board actual, validado.
+- `informe.pdf`: 28/11 19:51, layout full-board.
+- ZIP de Wokwi: 28/11 19:50, layout full-board.
+- `diagram.json`: half-board actual, con relé.
 
-**Cerrar:** regenerar capturas, ZIP e informe con la última versión del
-firmware y actualizar los links de Wokwi.
+**Cerrar:** regenerar capturas, ZIP e informe con el half-board actual y
+actualizar los links de Wokwi.
 
 ### 4.4 Sustentación (50 %)
 

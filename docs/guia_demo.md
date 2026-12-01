@@ -108,8 +108,9 @@ origen `thingspeak` en la tabla.
 | GitHub | github.com | README y estructura |
 | Pruebas | terminal | `23 passed` |
 
-Las capturas actuales de `docs/capturas/` son del layout full-board del
-28/11. Antes de entregar hay que regenerarlas con el layout definitivo (ver
+Las capturas `wokwi_01..10`, el ZIP y el informe son del layout full-board del
+28/11. El `diagram.json` actual es el half-board con relé; antes de entregar hay
+que regenerar esos artefactos o volver al full-board (ver
 [`checklist.md`](checklist.md)).
 
 ---
