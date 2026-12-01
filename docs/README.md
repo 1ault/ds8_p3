@@ -19,6 +19,7 @@ cortos por tema y un checklist de entrega.
 | [`circuito.md`](circuito.md) | pines, colores, disposición y notas de hardware real |
 | [`instalacion.md`](instalacion.md) | backend, Wokwi web, VS Code y solución de problemas |
 | [`seguridad.md`](seguridad.md) | auth del panel, TLS del backend, broker privado y alcance de OCPP/OTA |
+| [`ocpp_rfid.md`](ocpp_rfid.md) | diseño de OCPP 1.6J, lector MFRC522 y pago simulado con manillas |
 | [`guia_demo.md`](guia_demo.md) | guion de sustentación de 8–10 minutos y preguntas del jurado |
 | [`entender_el_proyecto.md`](entender_el_proyecto.md) | recorrido completo para alguien que abre el repo por primera vez |
 | [`cumplimiento_requisitos.md`](cumplimiento_requisitos.md) | cada requisito del PDF y su evidencia |

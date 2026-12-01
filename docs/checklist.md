@@ -14,7 +14,7 @@ Verificación punto por punto del enunciado del curso
 | Requisito | Estado | Dónde se cumple |
 |---|---|---|
 | Mínimo 3 sensores diferentes | ✅ **4** | DHT22, LDR, potenciómetro y HC-SR04 en `firmware/sensors.py` |
-| Mínimo 3 actuadores diferentes | ✅ **5** | servo, LED RGB, buzzer, LCD y LED de salida; el relé del diseño de referencia falta en el diagrama actual (⚠️) |
+| Mínimo 3 actuadores diferentes | ✅ **5** | relé, servo, LED RGB, buzzer y LCD; el relé ya está en el diagrama full-board |
 | Código Python modular y documentado | ✅ | 11 módulos de firmware + 8 de backend, sin docstrings y con comentarios `#` |
 | GPIO con librerías apropiadas | ✅ | `machine`, `dht`, `network`, `time_pulse_us` |
 | Lectura de sensores en tiempo real | ✅ | Timer de 1 Hz, DHT con caché, HC-SR04 con timeout |
@@ -45,8 +45,8 @@ Verificación punto por punto del enunciado del curso
 | Diagrama de flujo de datos | ✅ | [`docs/img/flujo_datos.png`](img/flujo_datos.png) |
 | Diagrama del modelo de datos | ✅ | [`docs/img/modelo_datos.png`](img/modelo_datos.png) |
 | Diagrama de la FSM | ✅ | [`docs/img/fsm.png`](img/fsm.png) |
-| Capturas del circuito | ⚠️ | `docs/capturas/wokwi_*.png` son del layout full-board del 28/11 |
-| ZIP del proyecto Wokwi | ⚠️ | `entregables/Wokwi_EV_SmartCharge_PicoW.zip` (28/11) |
+| Capturas del circuito | ⚠️ | `docs/capturas/wokwi_*.png` usan el layout full-board, pero son del 28/11 |
+| ZIP del proyecto Wokwi | ⚠️ | `entregables/Wokwi_EV_SmartCharge_PicoW.zip` (28/11; mismo layout) |
 | Documentación de arquitectura | ✅ | [`arquitectura.md`](arquitectura.md) |
 | Documentación de flujo de datos | ✅ | [`flujo_datos.md`](flujo_datos.md) |
 | Documentación de la nube | ✅ | [`plataforma_nube.md`](plataforma_nube.md) |
@@ -69,24 +69,21 @@ Verificación punto por punto del enunciado del curso
 
 ## 4. Antes de entregar (orden recomendado)
 
-1. **Unificar el circuito.** Agregar el relé al `diagram.json` actual (o
-   volver al layout full-board) y cablear:
-   `GP2 → IN`, `VCC → 5 V`, `GND → GND`, `COM → 3V3`, `NO → rEV:2`.
-2. **Arreglar el validador.** `python scripts/validar_circuito.py` debe
-   terminar sin `KeyError`; hoy asume `relay1`.
-3. **Regenerar artefactos.** Capturas de Wokwi, ZIP de `entregables/` y
-   `informe.pdf` con el mismo layout.
-4. **Pruebas.** `.venv\Scripts\python -m pytest -q` → **23 passed**.
-5. **Wokwi.** Arranque con WiFi, LCD en `0x27` y telemetría.
-6. **Backend.** `python -m backend.main`, panel en <http://127.0.0.1:8000>,
+1. **Circuito.** ✅ layout full-board de 19 partes/98 conexiones con relé;
+   `python scripts/validar_circuito.py` termina sin fallos.
+2. **Regenerar artefactos.** Capturas de Wokwi, ZIP de `entregables/` y
+   `informe.pdf` con la última versión del firmware.
+3. **Pruebas.** `.venv\Scripts\python -m pytest -q` → **23 passed**.
+4. **Wokwi.** Arranque con WiFi, LCD en `0x27` y telemetría.
+5. **Backend.** `python -m backend.main`, panel en <http://127.0.0.1:8000>,
    una lectura en SQLite y una consulta de históricos.
-7. **ThingSpeak.** Completar `.env`, ver un envío y un comando de TalkBack.
+6. **ThingSpeak.** Completar `.env`, ver un envío y un comando de TalkBack.
    Rotar las claves si estuvieron expuestas.
-8. **Sustentación.** Preparar 10–12 diapositivas, ensayar el guion y grabar
+7. **Sustentación.** Preparar 10–12 diapositivas, ensayar el guion y grabar
    un video de respaldo.
-9. **Teams.** Subir código, ZIP de Wokwi, informe y capturas.
-10. **Git.** `git status` limpio; confirmar que `.env` y `data/*.db` no están
-    versionados; `git push`.
+8. **Teams.** Subir código, ZIP de Wokwi, informe y capturas.
+9. **Git.** `git status` limpio; confirmar que `.env` y `data/*.db` no están
+   versionados; `git push`.
 
 ---
 

@@ -111,25 +111,13 @@ ds8_p3/
 
 ## 4. Circuito
 
-### 4.1 Variante actual del repositorio
+### 4.1 Circuito del repositorio
 
 ![Circuito actual](docs/capturas/wokwi_00_circuito_actual.png)
 
-*Dos half breadboards, 18 partes y 51 conexiones. Es la variante que está hoy
-en [`firmware/diagram.json`](firmware/diagram.json); no incluye el relé y GP2
-va directo al LED de salida EV.*
-
-### 4.2 Diseño de referencia del informe
-
-<details>
-<summary>Ver la captura del diseño full-board con relé</summary>
-
-<img src="docs/capturas/wokwi_00_circuito_breadboard.png" alt="Circuito de referencia">
-
-<p><em>Dos breadboards de 830 puntos, 19 partes y 98 conexiones, con relé. Es
-el diseño que describen el informe y las capturas antiguas.</em></p>
-
-</details>
+*Dos breadboards de 830 puntos, 19 partes y 98 conexiones, con relé. Es el
+layout de [`firmware/diagram.json`](firmware/diagram.json), pasa
+`scripts/validar_circuito.py` sin fallos y coincide con el informe.*
 
 | Componente | Pines | GPIO |
 |---|---|---|
@@ -145,12 +133,11 @@ el diseño que describen el informe y las capturas antiguas.</em></p>
 | Buzzer | + · − | **GP6** (PWM) · GND |
 | LCD 16×2 I²C | VCC · GND · SDA · SCL | 3V3 · GND · **GP4** · **GP5** |
 
-> **Estado del circuito (importante).** El `diagram.json` actual del repo es
-> una variante de **dos half breadboards, 18 partes y 51 conexiones, sin
-> relé**: GP2 va directo al LED de salida EV. El diseño de referencia del
-> informe y de la captura usa **dos breadboards de 830 puntos, 19 partes y 98
-> conexiones, con relé**. Antes de entregar hay que unificar el diagrama y
-> regenerar capturas/ZIP/PDF. Ver [`docs/checklist.md`](docs/checklist.md).
+> **Estado del circuito.** El `diagram.json` actual es el layout full-board de
+> **19 partes y 98 conexiones, con relé**; el validador no reporta problemas.
+> El informe y el ZIP son del 28/11 pero usan el mismo layout; solo falta
+> regenerarlos con la versión actual del firmware. Ver
+> [`docs/checklist.md`](docs/checklist.md).
 
 Los pines, colores y notas de hardware real están en
 [`docs/circuito.md`](docs/circuito.md).
@@ -226,11 +213,9 @@ sqlite3 data/evcharge.db < sql/consultas.sql
 | **Copia cableada de referencia** | <https://wokwi.com/projects/481987487162024961> | 19 partes, 98 conexiones, con relé y firmware; ejecuta |
 | **Solo circuito de referencia** | <https://wokwi.com/projects/481987387493791745> | 19 partes/98 conexiones, sin código |
 
-El diagrama **actual** del repo (dos half boards, 18 partes, 51 conexiones,
-sin relé) todavía no tiene un proyecto guardado en Wokwi; se puede cargar
-`firmware/diagram.json` en un proyecto nuevo. La diferencia entre los tres
-enlaces es real: el proyecto base no está cableado y el de referencia usa el
-layout full-board del informe.
+El diagrama **actual** del repo es el full-board de 19 partes/98 conexiones con
+relé y coincide con la **copia cableada de referencia**; la base del estudiante
+sigue siendo el proyecto de 14 partes/8 conexiones sin cablear.
 
 ---
 
@@ -270,6 +255,7 @@ MQTT, LCD, sensores y tareas activas. Detalle en
 | [`docs/circuito.md`](docs/circuito.md) | pines, colores y hardware real |
 | [`docs/instalacion.md`](docs/instalacion.md) | puesta en marcha y problemas |
 | [`docs/seguridad.md`](docs/seguridad.md) | auth del panel, TLS del backend, broker privado y alcance de OCPP/OTA |
+| [`docs/ocpp_rfid.md`](docs/ocpp_rfid.md) | diseño de OCPP 1.6J, RFID MFRC522 y pago simulado |
 | [`docs/guia_demo.md`](docs/guia_demo.md) | guion de sustentación y preguntas |
 | [`docs/entender_el_proyecto.md`](docs/entender_el_proyecto.md) | recorrido completo para alguien nuevo |
 | [`docs/cumplimiento_requisitos.md`](docs/cumplimiento_requisitos.md) | requisito del PDF → evidencia |
@@ -345,11 +331,10 @@ El informe se regenera con:
 
 | Limitación | Qué significa | Cómo se cierra |
 |---|---|---|
-| **Falta el relé** | el `diagram.json` actual no tiene `relay1`: GP2 enciende el LED directo, pero el firmware espera un contactor | agregar `wokwi-relay-module` y cablear `IN→GP2`, `COM→3V3`, `NO→LED` |
 | **Ajustes en RAM** | `set_mode`, `set_limit` y `demand_response` se pierden al reiniciar la Pico; vuelven a `config.py` | guardar esos valores en `estado.json` y recargarlos al arrancar |
 | **Broker público** | es el recomendado para el curso (`broker.hivemq.com:1883`); no tiene auth/TLS, así que no se usan datos reales | si se quiere cerrar: broker privado + `MQTT_TLS=1` y fase 2 de TLS en `mqtt_client.py` |
 | **Panel** | ya tiene Basic auth con `PANEL_PASSWORD`; sigue usando `innerHTML` con datos MQTT | pintar con `textContent` |
-| **Capturas/ZIP viejos** | `wokwi_01..10` y el ZIP muestran/contienen el layout full-board anterior, no el diagrama actual | regenerar con el layout definitivo |
+| **Capturas/ZIP viejos** | `wokwi_01..10` y el ZIP son del 28/11; ya usan el mismo layout full-board, pero no la última versión del firmware | regenerarlos con el commit actual |
 | **Sin CI ni integración** | solo hay 23 pruebas unitarias; no se prueba `app.py`, SSE ni TalkBack en CI | workflow de pytest y pruebas de integración |
 
 Ninguna de estas limitaciones impide la demo local, pero sí deben declararse

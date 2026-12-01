@@ -275,15 +275,15 @@ tareas asíncronas activos.
 - El broker es **público y sin TLS/credenciales** (`broker.hivemq.com:1883`).
   Cualquiera con el prefijo puede publicar; para producción usar TLS 8883 y
   credenciales.
-- El panel escucha en `127.0.0.1` y **no tiene autenticación**. No exponerlo a
-  Internet sin un proxy con auth.
+- El panel escucha en `127.0.0.1` y tiene **Basic auth opcional** con
+  `PANEL_PASSWORD`; sin esa clave queda abierto y no debe exponerse.
 - El panel inserta datos de MQTT con `innerHTML`; un publicador malicioso
   podría inyectar HTML/JS. Es una deuda de seguridad conocida.
 - Los ajustes `set_mode`, `set_limit` y `demand_response` viven en RAM: al
   reiniciar la Pico vuelven a `config.py`. Es una mejora pendiente.
 - No hay OTA ni watchdog de hardware; el nodo reinicia con el botón o con el
   firmware.
-- La variante actual del circuito no incluye el relé (ver §2.1).
+- El relé ya está en el diagrama full-board de 19 partes/98 conexiones.
 
 ---
 

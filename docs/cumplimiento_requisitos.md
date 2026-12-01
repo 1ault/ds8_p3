@@ -63,37 +63,20 @@ firmware en Wokwi con WiFi, LCD y telemetría.
 
 ## 4. Brechas actuales y cómo cerrarlas
 
-### 4.1 El circuito actual no tiene relé
+### 4.1 Circuito
 
-`firmware/diagram.json` (commit `960c0f6`) tiene **18 partes y 51
-conexiones**, usa dos **half breadboards** y **no incluye `relay1`**. La
-conexión actual es `pico:GP2 → rEV → ledEV → GND`: GP2 enciende el LED
-directamente. El firmware sigue creando `Contactor(PIN_RELAY)` y la FSM cree
-que abre/cierra un relé.
+El `diagram.json` actual es el layout **full-board de 19 partes y 98
+conexiones, con `relay1`**. `python scripts/validar_circuito.py` termina sin
+fallos y el relé coincide con `Contactor(PIN_RELAY)`.
 
-**Cerrar:** agregar `wokwi-relay-module` y cablear:
+### 4.2 Informe, ZIP y capturas
 
-```
-GP2 → IN        VCC → 5 V        GND → GND
-COM → 3V3       NO  → rEV:2      rEV:1 → ledEV:A     ledEV:C → GND
-```
+- `informe.pdf`: 28/11 19:51, layout full-board con relé (coincide en diseño).
+- ZIP de Wokwi: 28/11 19:50 (mismo layout, firmware anterior).
+- `diagram.json`: layout full-board actual, validado.
 
-o volver al layout full-board del commit `b3b82d9`, que ya lo tiene.
-
-### 4.2 El validador no corre con el diagrama actual
-
-`python scripts/validar_circuito.py` lanza `KeyError: 'relay1'` porque asume
-el layout de referencia. **Cerrar:** agregar el relé y adaptar el validador
-para que ignore o exija partes según el layout.
-
-### 4.3 Informe, ZIP y capturas desactualizados
-
-- `informe.pdf`: 28/11 19:51, layout full-board.
-- ZIP de Wokwi: 28/11 19:50.
-- `diagram.json`: 29/11 02:22, half-board sin relé.
-
-**Cerrar:** elegir un solo layout, regenerar capturas y ZIP, recompilar el
-informe y actualizar los links de Wokwi.
+**Cerrar:** regenerar capturas, ZIP e informe con la última versión del
+firmware y actualizar los links de Wokwi.
 
 ### 4.4 Sustentación (50 %)
 

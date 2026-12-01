@@ -4,13 +4,11 @@ El circuito completo está en [`firmware/diagram.json`](../firmware/diagram.json
 Se genera con [`scripts/generar_diagrama.py`](../scripts/generar_diagrama.py) y se
 valida con [`scripts/validar_circuito.py`](../scripts/validar_circuito.py).
 
-> **Estado del repositorio (29/11/2026).** Este documento describe el **diseño
-> de referencia** (dos breadboards de 830 puntos, 19 partes, relé). El
-> `diagram.json` actual es una variante de **dos half breadboards, 18 partes y
-> 51 conexiones, sin relé**; GP2 va directo al LED de salida EV. Antes de
-> entregar hay que unificar el diagrama y regenerar capturas/ZIP/PDF. Ver
-> [`checklist.md`](checklist.md) y
-> [`cumplimiento_requisitos.md`](cumplimiento_requisitos.md).
+> **Estado del repositorio (01/12/2026).** El `diagram.json` actual es el
+> **layout full-board de dos breadboards de 830 puntos, 19 partes y 98
+> conexiones, con relé**. Pasa `scripts/validar_circuito.py` sin fallos y
+> coincide con el informe. Solo queda regenerar capturas/ZIP/PDF con la última
+> versión del firmware. Ver [`checklist.md`](checklist.md).
 
 ## Reglas de disposición
 
