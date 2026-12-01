@@ -1,7 +1,7 @@
 # Checklist de entrega
 
-Verificación punto por punto del enunciado
-[`proyecto-final_DS8.pdf`](../proyecto-final_DS8.pdf). Leyenda:
+Verificación punto por punto del enunciado del curso
+(`proyecto-final_DS8.pdf`, material local que no se versiona). Leyenda:
 
 - ✅ incluido y coherente con el repo.
 - ⚠️ existe pero está desactualizado o incompleto.

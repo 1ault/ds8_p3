@@ -3,8 +3,8 @@
 Proyecto final de **Desarrollo de Software VIII** (UTP), escenario 5:
 *Microred Eléctrica e Infraestructura de Carga para Vehículos Eléctricos*.
 
-Referencia: [`proyecto-final_DS8.pdf`](../proyecto-final_DS8.pdf) (enunciado
-del curso). Verificación actual: **22 pruebas en verde** y arranque del
+Referencia: enunciado del curso (`proyecto-final_DS8.pdf`, material local que
+no se versiona). Verificación actual: **22 pruebas en verde** y arranque del
 firmware en Wokwi con WiFi, LCD y telemetría.
 
 ---
