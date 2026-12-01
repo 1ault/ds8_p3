@@ -56,6 +56,15 @@ copy .env.example .env
 
 Detalle paso a paso: [`firmware/README_WOKWI.md`](../firmware/README_WOKWI.md).
 
+Proyectos ya cargados:
+
+- Base del estudiante (sin cableado completo):
+  <https://wokwi.com/projects/481987577531457537>.
+- Copia cableada de referencia, con relé y firmware:
+  <https://wokwi.com/projects/481987487162024961>.
+- Solo circuito de referencia:
+  <https://wokwi.com/projects/481987387493791745>.
+
 ## 3. Nodo en Wokwi (VS Code)
 
 1. Instala la extensión **Wokwi Simulator** y solicita la licencia gratuita.

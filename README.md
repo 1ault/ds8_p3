@@ -58,7 +58,7 @@ falla. El detalle está en [`docs/arquitectura.md`](docs/arquitectura.md).
 ## 3. Estructura del repositorio
 
 ```
-iot_sem/
+ds8_p3/
 ├── firmware/                  # nodo MicroPython (11 módulos)
 │   ├── main.py, config.py, app.py, microgrid.py
 │   ├── sensors.py, actuators.py, lcd_i2c.py
@@ -192,6 +192,20 @@ Detalle: [`firmware/README_VSCODE.md`](firmware/README_VSCODE.md).
 sqlite3 data/evcharge.db < sql/consultas.sql
 ```
 
+### 6.5 Proyectos en Wokwi
+
+| Proyecto | Enlace | Estado |
+|---|---|---|
+| **Base del estudiante** | <https://wokwi.com/projects/481987577531457537> | 14 partes y 8 conexiones; sin relé y sin cableado completo |
+| **Copia cableada de referencia** | <https://wokwi.com/projects/481987487162024961> | 19 partes, 98 conexiones, con relé y firmware; ejecuta |
+| **Solo circuito de referencia** | <https://wokwi.com/projects/481987387493791745> | 19 partes/98 conexiones, sin código |
+
+El diagrama **actual** del repo (dos half boards, 18 partes, 51 conexiones,
+sin relé) todavía no tiene un proyecto guardado en Wokwi; se puede cargar
+`firmware/diagram.json` en un proyecto nuevo. La diferencia entre los tres
+enlaces es real: el proyecto base no está cableado y el de referencia usa el
+layout full-board del informe.
+
 ---
 
 ## 7. Pruebas
@@ -302,10 +316,16 @@ El informe se regenera con:
 
 ## 11. Limitaciones conocidas
 
-- El diagrama actual no incluye el relé (ver §4); el firmware sí lo controla.
-- `set_mode`, `set_limit` y `demand_response` no se persisten al reiniciar.
-- El broker es público y sin TLS; el panel no tiene autenticación y usa
-  `innerHTML` con datos de MQTT.
-- Las capturas de la demo (`wokwi_01..10`) y el ZIP son del layout de
-  referencia; solo `wokwi_00_circuito_actual.png` es del diagrama actual.
-- No hay CI ni pruebas de integración de `app.py`/SSE/TalkBack.
+| Limitación | Qué significa | Cómo se cierra |
+|---|---|---|
+| **Falta el relé** | el `diagram.json` actual no tiene `relay1`: GP2 enciende el LED directo, pero el firmware espera un contactor | agregar `wokwi-relay-module` y cablear `IN→GP2`, `COM→3V3`, `NO→LED` |
+| **Ajustes en RAM** | `set_mode`, `set_limit` y `demand_response` se pierden al reiniciar la Pico; vuelven a `config.py` | guardar esos valores en `estado.json` y recargarlos al arrancar |
+| **Broker público** | cualquiera con el prefijo MQTT puede publicar; no hay TLS ni credenciales | broker propio con TLS 8883 y usuario/clave |
+| **Panel sin auth + `innerHTML`** | el panel es local, pero un mensaje MQTT malicioso podría inyectar HTML/JS | autenticación y pintar con `textContent` |
+| **Capturas/ZIP viejos** | `wokwi_01..10` y el ZIP muestran/contienen el layout full-board anterior, no el diagrama actual | regenerar con el layout definitivo |
+| **Sin CI ni integración** | solo hay 22 pruebas unitarias; no se prueba `app.py`, SSE ni TalkBack en CI | workflow de pytest y pruebas de integración |
+
+Ninguna de estas limitaciones impide la demo local, pero sí deben declararse
+en la sustentación. El detalle y el estado están en
+[`docs/checklist.md`](docs/checklist.md) y
+[`docs/cumplimiento_requisitos.md`](docs/cumplimiento_requisitos.md).

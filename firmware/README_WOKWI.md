@@ -6,6 +6,14 @@ Nodo de carga para vehículo eléctrico con **Raspberry Pi Pico W** y
 El diseño del circuito (dos breadboards, pines y colores) está explicado en
 [`docs/circuito.md`](../docs/circuito.md).
 
+## Proyectos ya cargados
+
+| Proyecto | Enlace | Estado |
+|---|---|---|
+| Base del estudiante | <https://wokwi.com/projects/481987577531457537> | 14 partes, 8 conexiones; sin relé ni cableado completo |
+| Copia cableada de referencia | <https://wokwi.com/projects/481987487162024961> | 19 partes, 98 conexiones, con relé y firmware; ejecuta |
+| Solo circuito de referencia | <https://wokwi.com/projects/481987387493791745> | 19/98 conexiones, sin código |
+
 ## Importarlo en Wokwi (5 minutos)
 
 1. Entra a <https://wokwi.com> y crea un proyecto
