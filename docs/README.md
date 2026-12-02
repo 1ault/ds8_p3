@@ -1,53 +1,75 @@
-# Documentación — EV SmartCharge
+# Documentación de EV SmartCharge
 
-Documentación del proyecto final de **Desarrollo de Software VIII** (UTP),
-escenario 5: microrred y punto de carga para vehículos eléctricos con
-Raspberry Pi Pico W.
+Aquí está todo lo que hace falta para entender, ejecutar y defender el
+proyecto final de **Desarrollo de Software VIII** (UTP). Elegimos el
+escenario 5 del enunciado: una microrred con un punto de carga para
+vehículos eléctricos, controlada por una Raspberry Pi Pico W.
 
-La estructura sigue la documentación de referencia de
-[`ds8_p2`](https://github.com/1ault/ds8_p2): un README que resume, documentos
-cortos por tema y un checklist de entrega.
+La idea es la misma que seguimos en [`ds8_p2`](https://github.com/1ault/ds8_p2):
+el README de la raíz cuenta el proyecto a grandes rasgos y cada documento de
+esta carpeta profundiza en un tema. No hace falta leerlos todos; elige según
+lo que necesites.
 
-## Mapa de documentos
+## Por dónde empezar
 
-| Documento | Qué responde |
+Si es la primera vez que abres el repositorio, empieza por el
+[README de la raíz](../README.md) y luego lee
+[`entender_el_proyecto.md`](entender_el_proyecto.md), que recorre el sistema
+de punta a punta como si lo estuvieras viendo funcionar.
+
+Para entender **cómo está pensado**, sigue con
+[`arquitectura.md`](arquitectura.md) y [`flujo_datos.md`](flujo_datos.md).
+Ahí se explica por qué hay un backend en medio, cómo decide el nodo cuánta
+potencia entregar y qué camino recorre cada dato.
+
+Si lo que quieres es **hacerlo funcionar**, ve directo a
+[`instalacion.md`](instalacion.md). Para el lado del hardware está
+[`circuito.md`](circuito.md), y para cargar el nodo en el simulador están
+[`../firmware/README_WOKWI.md`](../firmware/README_WOKWI.md) (Wokwi en el
+navegador) y [`../firmware/README_VSCODE.md`](../firmware/README_VSCODE.md)
+(la extensión de VS Code).
+
+Y si estás **preparando la entrega o la sustentación**, te sirven
+[`cumplimiento_requisitos.md`](cumplimiento_requisitos.md),
+[`checklist.md`](checklist.md) y [`guia_demo.md`](guia_demo.md).
+
+## Todos los documentos
+
+| Documento | De qué trata |
 |---|---|
-| [`arquitectura.md`](arquitectura.md) | capas, módulos, FSM, algoritmo de potencia, MQTT, backend y decisiones |
-| [`flujo_datos.md`](flujo_datos.md) | recorrido sensor → MQTT → SQLite → panel y comando → ACK |
-| [`base_datos.md`](base_datos.md) | tablas, vistas, índices, consultas y cómo inspeccionar el SQLite |
-| [`plataforma_nube.md`](plataforma_nube.md) | ThingSpeak: canal de 8 campos y TalkBack |
-| [`circuito.md`](circuito.md) | pines, colores, disposición y notas de hardware real |
-| [`instalacion.md`](instalacion.md) | backend, Wokwi web, VS Code y solución de problemas |
-| [`seguridad.md`](seguridad.md) | auth del panel, TLS del backend, broker privado y alcance de OCPP/OTA |
-| [`ocpp_rfid.md`](ocpp_rfid.md) | diseño de OCPP 1.6J, lector MFRC522 y pago simulado con manillas |
-| [`guia_demo.md`](guia_demo.md) | guion de sustentación de 8–10 minutos y preguntas del jurado |
-| [`entender_el_proyecto.md`](entender_el_proyecto.md) | recorrido completo para alguien que abre el repo por primera vez |
-| [`cumplimiento_requisitos.md`](cumplimiento_requisitos.md) | cada requisito del PDF y su evidencia |
+| [`entender_el_proyecto.md`](entender_el_proyecto.md) | el recorrido completo para alguien que llega por primera vez |
+| [`arquitectura.md`](arquitectura.md) | las capas del sistema, los módulos, la máquina de estados, el cálculo de potencia y las decisiones de diseño |
+| [`flujo_datos.md`](flujo_datos.md) | el viaje de una lectura hasta el panel y el de un comando hasta su confirmación |
+| [`base_datos.md`](base_datos.md) | las tablas de SQLite, sus vistas y las consultas de históricos |
+| [`plataforma_nube.md`](plataforma_nube.md) | cómo se usa ThingSpeak para el dashboard y para mandar órdenes con TalkBack |
+| [`circuito.md`](circuito.md) | cómo está armado el circuito en Wokwi y a qué pin va cada cosa |
+| [`lcd_i2c.md`](lcd_i2c.md) | cómo habla el firmware con el LCD por I²C |
+| [`format_specifiers.md`](format_specifiers.md) | los `%s`, `%d` y compañía que usa el firmware para armar textos |
+| [`firmware/README.md`](firmware/README.md) | el firmware módulo por módulo |
+| [`instalacion.md`](instalacion.md) | cómo ponerlo en marcha y qué hacer cuando algo falla |
+| [`pruebas.md`](pruebas.md) | qué pruebas hay, cómo correrlas y qué demuestran |
+| [`seguridad.md`](seguridad.md) | qué está protegido, qué no y por qué |
+| [`ocpp_rfid.md`](ocpp_rfid.md) | el lector RFID, el saldo simulado y el gateway OCPP 1.6J |
+| [`cumplimiento_requisitos.md`](cumplimiento_requisitos.md) | cada requisito del enunciado y dónde se cumple |
 | [`checklist.md`](checklist.md) | qué está listo y qué falta antes de entregar |
-| [`../docs/latex/informe.pdf`](latex/informe.pdf) | informe técnico completo (44 páginas) |
-| [`../firmware/README_WOKWI.md`](../firmware/README_WOKWI.md) | importar el nodo en Wokwi web |
-| [`../firmware/README_VSCODE.md`](../firmware/README_VSCODE.md) | extensión de Wokwi y `subir_a_wokwi.bat` |
+| [`guia_demo.md`](guia_demo.md) | el guion de la sustentación y las preguntas que pueden hacer |
+| [`proyecto-final_DS8.pdf`](proyecto-final_DS8.pdf) | el enunciado del curso |
+| [`latex/informe.pdf`](latex/informe.pdf) | el informe técnico completo |
 
-## Estado actual (importante)
+## En qué punto estamos
 
-El repositorio tiene **dos layouts de circuito** y hay que unificarlos antes de
-entregar:
+El circuito ya está en su versión casi final: dos *half breadboards*, 20
+partes y 62 conexiones, con el relé que hace de contactor y un lector RFID
+MFRC522. Es el mismo circuito que tiene el proyecto
+[ds8_p3 en Wokwi](https://wokwi.com/projects/481987577531457537).
 
-- **Diseño de referencia** (el del informe y las capturas del 28/11): dos
-  breadboards de 830 puntos, 19 partes, 98 conexiones, con relé.
-- **Diagrama actual del repo** (`firmware/diagram.json`, commit `960c0f6`):
-  dos half breadboards, 18 partes, 51 conexiones, **sin relé**; GP2 va directo
-  al LED de salida EV.
+El lector RFID ya funciona: una manilla conocida inicia la sesión y el
+backend descuenta el costo de un saldo prepago simulado. Además, el
+backend puede hablar OCPP 1.6J con una CSMS en nombre de la Pico (ver
+[`ocpp_rfid.md`](ocpp_rfid.md)). El informe, el ZIP de Wokwi y las capturas
+de la simulación (`wokwi_01` a `wokwi_10`) todavía muestran el montaje
+anterior y hay que regenerarlos con esta versión.
 
-Además, el `informe.pdf`, el ZIP de Wokwi y las capturas son del diseño de
-referencia, no del diagrama actual. El checklist y la matriz de cumplimiento
-marcan estas brechas; no las ocultes en la sustentación.
-
-## Orden de lectura recomendado
-
-1. `README.md` de la raíz (resumen y puesta en marcha).
-2. `arquitectura.md` y `flujo_datos.md` (para entender el sistema).
-3. `base_datos.md` y `plataforma_nube.md` (persistencia y nube).
-4. `circuito.md` (pines y estado del montaje).
-5. `cumplimiento_requisitos.md` y `checklist.md` (qué falta).
-6. `guia_demo.md` (ensayo de la sustentación).
+Un detalle que antes no estaba y ahora sí: los ajustes que se cambian por
+comando (`set_mode`, `set_limit` y `demand_response`) se guardan en
+`estado.json`, así que sobreviven a un reinicio del nodo.

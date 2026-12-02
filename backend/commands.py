@@ -1,11 +1,20 @@
 # Envio de comandos al nodo con validacion, auditoria y confirmacion (ACK).
 #
-# Flujo:  validar -> registrar (ENVIADO) -> publicar en .../cmd ->
+# Flujo:  validar -> registrar (ENVIADO) -> firmar -> publicar en .../cmd ->
 #         esperar ACK en .../ack -> OK | RECHAZADO   (o TIMEOUT a los N s)
+#
+# Firma: el broker es publico, asi que cada comando va firmado con
+# HMAC-SHA256 y la clave CMD_KEY (la misma de firmware/secretos.py). Lo que
+# viaja es {"v": 2, "body": "<json del comando>", "sig": "<hex>"}; la firma
+# cubre el texto exacto de body, que lleva el id, el nodo destino y la hora
+# (ts_ms) para que la Pico pueda rechazar copias viejas o repetidas.
 
 from __future__ import annotations
 
 import asyncio
+import hashlib
+import hmac
+import json
 import time
 import uuid
 
@@ -73,6 +82,22 @@ def parsear_texto(texto: str) -> tuple[str, dict]:
     return cmd, {clave: val}
 
 
+def firmar_cuerpo(clave: str, cuerpo: dict) -> dict:
+    # Envuelve cualquier contenido en el formato firmado que entiende la Pico
+    # (version 2). Lo usan los comandos y la lista de manillas.
+    texto = json.dumps(cuerpo, separators=(",", ":"))
+    sig = hmac.new(clave.encode(), texto.encode(), hashlib.sha256).hexdigest()
+    return {"v": 2, "body": texto, "sig": sig}
+
+
+def firmar(clave: str, cid: str, dev: str, cmd: str, args: dict, origen: str,
+           ts_ms: int | None = None) -> dict:
+    # Arma un comando firmado.
+    return firmar_cuerpo(clave, {"id": cid, "dev": dev, "cmd": cmd, "args": args,
+                                 "source": origen,
+                                 "ts_ms": int(time.time() * 1000) if ts_ms is None else ts_ms})
+
+
 class CommandService:
     def __init__(self, cfg, storage, bridge, notificar=None):
         self.cfg = cfg
@@ -92,11 +117,15 @@ class CommandService:
             return {"ok": False, "estado": "INVALIDO", "error": str(exc)}
 
         dev = device or self.cfg.device_id
+        clave = getattr(self.cfg, "cmd_key", "")
+        if not clave:
+            return {"ok": False, "estado": "INVALIDO",
+                    "error": "falta CMD_KEY en el .env: la Pico no acepta comandos sin firma"}
         cid = uuid.uuid4().hex[:12]
         self.storage.registrar_comando(cid, dev, cmd, args, origen)
         fut = asyncio.get_running_loop().create_future()
         self._pendientes[cid] = fut
-        msg = {"v": 1, "id": cid, "cmd": cmd, "args": args, "source": origen, "ts": time.time()}
+        msg = firmar(clave, cid, dev, cmd, args, origen)
         self.bridge.publicar(self.cfg.topic("cmd", dev), msg, qos=1)
         self.notificar("comando", {"id": cid, "cmd": cmd, "args": args, "origen": origen})
         try:

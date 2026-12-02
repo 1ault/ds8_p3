@@ -69,7 +69,7 @@
 \vspace{.4cm}
 {\Large \subtitulo\par}
 \vspace{1.4cm}
-\includegraphics[width=.75\linewidth]{wokwi_00_circuito_breadboard}
+\includegraphics[width=.75\linewidth]{wokwi_00_circuito_actual}
 \vfill
 \begin{tabular}{rl}
 \textbf{Integrantes:} & \begin{tabular}[t]{@{}l@{}}\integrantes\end{tabular}\\[4pt]
@@ -95,8 +95,9 @@ La adopción de vehículos eléctricos (VE) traslada al edificio una carga nueva
 Este proyecto implementa un prototipo IoT completo de ese escenario, compuesto por:
 \begin{itemize}
   \item un nodo de borde, una \textbf{Raspberry Pi Pico W} con MicroPython simulada en Wokwi sobre dos breadboards, con 5 entradas (4 sensores y 2 pulsadores) y 5 actuadores;
-  \item la mensajería \textbf{MQTT} a través del broker público HiveMQ;
+  \item la mensajería \textbf{MQTT} cifrada con TLS, en modo \textbf{híbrido}: un broker local dentro del backend, que funciona sin internet, y el broker público HiveMQ como respaldo y copia en la nube;
   \item un \textbf{backend en Python} que persiste en \textbf{SQLite} y expone una API, un panel web y una CLI;
+  \item el pago prepago simulado con manillas \textbf{RFID}, que la Pico autoriza y cobra sola con una copia firmada de los saldos, y un gateway \textbf{OCPP 1.6J};
   \item la plataforma en la nube \textbf{ThingSpeak}, que aporta el dashboard en tiempo real y el envío de comandos al nodo mediante TalkBack.
 \end{itemize}
 
@@ -128,7 +129,8 @@ Actuador & Relé + LED & Contactor que energiza el cargador & GP2\\
 Actuador & Servo & Bloqueo mecánico del conector & GP3 (PWM)\\
 Actuador & LED RGB & Estado (verde, cian, azul, ámbar, rojo) & GP22/21/20 (PWM)\\
 Actuador & Buzzer & Avisos y sirena de falla & GP6 (PWM)\\
-Actuador & LCD 16$\times$2 I\textsuperscript{2}C & Potencias, estado y energía & GP4 / GP5\\\bottomrule
+Actuador & LCD 16$\times$2 I\textsuperscript{2}C & Potencias, estado y energía & GP4 / GP5\\\midrule
+Entrada & Lector RFID MFRC522 & Manilla prepago: autoriza la carga y cobra la sesión (0.18\,USD/kWh) & GP9--GP13 (SoftSPI)\\\bottomrule
 \end{tabularx}\end{table}
 
 \subsection{Lógica de control}
@@ -154,18 +156,18 @@ La potencia que se toma de la red es $P_{red} = P_{edificio} + P_{EV} - P_{solar
 \textbf{Requisito} & \textbf{Implementación}\\\midrule\endhead
 Raspberry Pi Pico W + MicroPython en Wokwi & \texttt{board-pi-pico-w}, MicroPython 1.28; circuito en \texttt{firmware/diagram.json} (Sección~\ref{sec:hw})\\
 Al menos 3 sensores y 3 actuadores & 4 sensores (LDR, potenciómetro, DHT22, HC-SR04) + 2 pulsadores; 5 actuadores (relé, servo, LED RGB, buzzer, LCD)\\
-Conexión en breadboard & Dos breadboards de 830 puntos: la Pico W insertada y los 16 módulos fuera, en fila y sin girar; cableado ortogonal por colores y sin cables sobre componentes\\
-Código modular & 11 módulos: lógica pura (\texttt{microgrid}), \texttt{sensors}, \texttt{actuators}, \texttt{storage}, \texttt{clock}, \texttt{net}, \texttt{mqtt\_client}, \texttt{lcd\_i2c}, \texttt{app}, \texttt{config}, \texttt{main}\\
+Conexión en breadboard & Dos \emph{half breadboards} con rieles de 3V3 y GND, pulsadores insertados, la Pico W entre las dos placas, relé y lector RFID; 20 partes y 62 conexiones con cableado ortogonal por colores\\
+Código modular & 19 módulos en el firmware, cada uno con un trabajo: lógica pura (\texttt{microgrid}), sensores, actuadores, entradas, control, red, MQTT, comandos, RFID, billetera, almacenamiento, reloj, LCD, tareas y configuración (Sección~\ref{sec:fw})\\
 Programación por eventos: interrupciones de hardware & \texttt{Pin.irq} en GP18 y GP19 con antirrebote, que se pasan a \texttt{asyncio.ThreadSafeFlag}\\
 Temporizadores asíncronos & \texttt{machine.Timer} periódico a 1\,Hz que despierta el ciclo de control, más tareas \texttt{asyncio} (red, LED, buzzer, latido)\\
 GPIO con las librerías adecuadas & \texttt{machine.Pin}, \texttt{ADC}, \texttt{PWM}, \texttt{I2C}, \texttt{Timer}, \texttt{time\_pulse\_us}, \texttt{dht}\\
-Cliente MQTT en el dispositivo & Cliente MQTT 3.1.1 propio con QoS 1, Last Will, keep-alive y reconexión (\texttt{mqtt\_client.py}); broker HiveMQ\\
+Cliente MQTT en el dispositivo & Cliente MQTT 3.1.1 propio con TLS (certificado validado), QoS 1, Last Will, keep-alive y reconexión (\texttt{mqtt\_client.py}); broker local del backend y HiveMQ de respaldo (Sección~\ref{sec:hibrido})\\
 Base de datos SQLite & \texttt{sql/schema.sql}: 5 tablas y 2 vistas; inserción idempotente (\texttt{INSERT OR IGNORE})\\
 Lecturas con timestamp, eventos y comandos & Tablas \texttt{lecturas}, \texttt{eventos}, \texttt{comandos} (con estado y latencia del ACK) y \texttt{sesiones\_carga}\\
 Consultas de históricos & \texttt{sql/consultas.sql} (13 consultas), CLI \texttt{backend.cli}, API \texttt{/api/historico}\\
 Almacenamiento local con timestamps atómicos & Flash de la Pico W: CSV rotativo, JSONL de eventos, cola offline y \texttt{estado.json} con escritura atómica (temporal + \texttt{rename}). Cada registro lleva \texttt{seq} y \texttt{ts\_ms} tomados en un solo paso\\
 Plataforma en la nube & ThingSpeak: canal de 8 campos y dashboard\\
-Comandos desde la nube & ThingSpeak TalkBack $\rightarrow$ backend $\rightarrow$ MQTT \texttt{cmd} $\rightarrow$ nodo $\rightarrow$ \texttt{ack}\\
+Comandos desde la nube & ThingSpeak TalkBack $\rightarrow$ backend $\rightarrow$ MQTT \texttt{cmd} (firmado con HMAC-SHA256) $\rightarrow$ nodo $\rightarrow$ \texttt{ack}\\
 Repositorio con README, requirements y SQL & \texttt{README.md}, \texttt{requirements.txt}, \texttt{requirements-dev.txt}, \texttt{sql/}\\
 Diagrama de arquitectura y capturas & Figuras~\ref{fig:arquitectura}, \ref{fig:flujo_datos} y Sección~\ref{sec:demo}\\
 ZIP generado por Wokwi & \texttt{entregables/Wokwi\_EV\_SmartCharge\_PicoW.zip} (descargado con \emph{SAVE $\rightarrow$ Download project ZIP})\\\bottomrule
@@ -176,12 +178,35 @@ ZIP generado por Wokwi & \texttt{entregables/Wokwi\_EV\_SmartCharge\_PicoW.zip} 
 La solución tiene cuatro capas (Figura~\ref{fig:arquitectura}):
 \begin{enumerate}
   \item \textbf{Dispositivo.} La Pico W lee los sensores, decide y actúa por su cuenta, sin depender de la red. Esto da seguridad: un E-STOP o una sobretemperatura se atienden aunque no haya Internet.
-  \item \textbf{Comunicación.} El Wi-Fi de Wokwi da salida a Internet y el broker MQTT de HiveMQ desacopla el nodo de los consumidores.
+  \item \textbf{Comunicación.} MQTT con TLS. La Pico se conecta primero al broker local que trae el backend y, si no responde, a HiveMQ. El broker desacopla el nodo de los consumidores.
   \item \textbf{Servidor.} Un servicio Python asíncrono persiste en SQLite, valida y audita los comandos, y ofrece un panel web y una CLI.
   \item \textbf{Nube.} ThingSpeak muestra el dashboard público y actúa como cola de órdenes (TalkBack) para el operador o la distribuidora.
 \end{enumerate}
 
 \captura{arquitectura}{Arquitectura IoT de EV SmartCharge}
+
+\subsection{Modo híbrido: local y nube a la vez}\label{sec:hibrido}
+Si la Pico y el backend solo se encontraran en HiveMQ, una caída de internet dejaría el panel sin datos aunque los dos estén en la misma computadora. Por eso el backend trae su propio broker MQTT 3.1.1 (\texttt{backend/broker\_local.py}, escrito con \texttt{asyncio} y sin dependencias). El proceso es:
+\begin{enumerate}
+  \item Al arrancar, el backend levanta el broker local en \texttt{127.0.0.1:8884} con TLS. La primera vez crea una CA propia y el certificado del broker con \texttt{openssl} (\texttt{backend/certificados.py}) y escribe la CA en \texttt{firmware/secretos.py}.
+  \item El backend se conecta como cliente a los dos brokers, el local y HiveMQ, y ambos alimentan la misma cola.
+  \item La Pico prueba primero el broker local en \texttt{host.wokwi.internal:8884} (el nombre con el que el simulador de Wokwi en VS Code llega a la computadora) y valida su certificado con la CA propia. Tras dos intentos fallidos pasa a HiveMQ.
+  \item Lo que llega por el broker local se copia a HiveMQ con el mismo tópico. La copia vuelve por la suscripción del backend a HiveMQ, que la reconoce por su contenido y la descarta.
+  \item Los comandos y la lista de saldos se publican en los dos brokers, así le llegan a la Pico esté donde esté.
+  \item El backend sigue subiendo la última lectura a ThingSpeak cuando hay internet.
+\end{enumerate}
+
+\begin{table}[H]\centering\small
+\caption{Comportamiento del modo híbrido}
+\begin{tabularx}{\linewidth}{@{}XlXll@{}}\toprule
+\textbf{Situación} & \textbf{La Pico usa} & \textbf{Panel local} & \textbf{HiveMQ} & \textbf{ThingSpeak}\\\midrule
+Todo funcionando & local & en vivo & copia & sí\\
+Sin internet, backend prendido & local & en vivo, con comandos & no & no\\
+Backend apagado & HiveMQ & apagado & directo & no\\
+Backend apagado y sin internet & ninguno & apagado & no & no\\\bottomrule
+\end{tabularx}\end{table}
+
+En el último caso la Pico sigue cargando y cobrando sola y guarda hasta 200 mensajes en la flash para enviarlos al volver. Sin internet, la Pico toma la hora de la cabecera \texttt{Date} del backend; y los certificados del broker local valen desde 2020, así que el TLS funciona aunque la Pico todavía no tenga hora. Se probó en Wokwi: con el backend apagado la Pico pasó a HiveMQ, y con el backend prendido se conectó al local (\texttt{MQTT conectado con TLS (certificado verificado) a host.wokwi.internal:8884}) mientras su telemetría aparecía en HiveMQ y ThingSpeak recibía los datos.
 
 \subsection{Flujo de datos}
 La Figura~\ref{fig:flujo_datos} muestra tres flujos:
@@ -195,19 +220,19 @@ La Figura~\ref{fig:flujo_datos} muestra tres flujos:
 
 % ================================================================ 5
 \section{Hardware y cableado en breadboard}\label{sec:hw}
-El montaje usa \textbf{dos breadboards de 830 puntos} colocadas lado a lado. La única pieza insertada es la Pico W; los 16 módulos van \emph{fuera}, en el espacio libre, en una sola fila horizontal y en su orientación por defecto (sin girarlos), para que el circuito se lea de un vistazo y para evitar los problemas de Wokwi al rotar partes.
+El montaje usa \textbf{dos \emph{half breadboards}} con 20 partes y 62 conexiones. La Pico W va entre las dos placas, girada 270°, y los módulos se reparten alrededor para que los cables sean cortos:
 \begin{itemize}
-  \item \textbf{Placa izquierda (controlador).} La Pico W va insertada entre las columnas 22 y 41: GP0--GP15 quedan en la fila \emph{h} y GP16--VBUS en la fila \emph{c}. Es la única parte con \texttt{rotate} (270°), porque de otra forma sus 40 pines no entrarían en los agujeros.
-  \item \textbf{Fila superior de módulos.} De izquierda a derecha: relé, resistencia y LED de salida EV, servo, buzzer, LCD I\textsuperscript{2}C, DHT22, potenciómetro, LDR, LED RGB con sus tres resistencias, pulsadores E-STOP y SESIÓN, y HC-SR04. Ninguno se superpone ni queda sobre las placas.
-  \item \textbf{Placa derecha (paso de señales).} Los módulos que quedan sobre ella bajan a una columna propia (fila \emph{b}) y un puente sale de esa columna hacia la columna del pin de la Pico en la placa izquierda. Así las dos breadboards participan en el montaje.
+  \item \textbf{Placa izquierda.} Sus rieles reparten 3V3 y GND al relé, al potenciómetro, al LED de salida EV, al buzzer, al LCD, a la LDR y al servo.
+  \item \textbf{Placa derecha.} Lleva insertados los pulsadores E-STOP y SESIÓN, y sus rieles alimentan al DHT22, al LED RGB, al HC-SR04 y al lector RFID.
+  \item \textbf{Relé.} \texttt{IN} va a GP2, \texttt{VCC} a VBUS, \texttt{COM} al riel de 3V3 y \texttt{NO} a la resistencia de 220\,$\Omega$ del LED amarillo ``Salida EV''. Cuando el firmware cierra el relé, el LED enciende; \texttt{NC} queda libre.
+  \item \textbf{Lector RFID MFRC522.} Debajo de la placa derecha. \texttt{RST}, \texttt{MISO}, \texttt{MOSI}, \texttt{SCK} y \texttt{SDA} van a GP9--GP13 en un bloque contiguo para que los 7 cables no se crucen; por eso el firmware usará \texttt{SoftSPI}.
 \end{itemize}
 
 El cableado sigue un esquema fijo para que se pueda leer de un vistazo:
 \begin{itemize}
-  \item Las señales de la fila superior bajan al mazo horizontal y entran en la fila \emph{a} de la columna de su pin en la Pico (la columna conecta \emph{a}--\emph{e} con el pin en \emph{c}).
-  \item Las señales de la fila inferior (relé, servo, LCD y buzzer) bajan por el borde izquierdo y entran por la fila \emph{j} (la columna conecta \emph{f}--\emph{j} con el pin en \emph{h}).
-  \item La alimentación va de cada pata al riel más cercano; los rieles de las dos placas están unidos. \textcolor{cRoj}{Rojo} para 3V3 y VBUS (5\,V), negro para GND.
-  \item Cada señal tiene un color propio; ningún cable pasa por encima de un módulo distinto del suyo.
+  \item Todos los cables van en ángulo recto.
+  \item Los cuatro rieles positivos están unidos y llevan 3V3; los negativos llevan GND. \textcolor{cRoj}{Rojo} para alimentación, negro para GND.
+  \item Cada señal tiene un color propio.
 \end{itemize}
 
 \begin{table}[H]\centering\small
@@ -216,39 +241,44 @@ El cableado sigue un esquema fijo para que se pueda leer de un vistazo:
 \textbf{Color} & \textbf{Uso}\\\midrule
 Rojo & alimentación: 3V3 y VBUS (5\,V)\\
 Negro & GND (rieles negativos)\\
-Verde, morado, naranja, magenta, lima, azul, blanco, cian, violeta, dorado & señales: cada componente tiene un color propio\\\bottomrule
+Verde, morado, naranja, rojo, lima, azul, blanco, cian, violeta, dorado, gris & señales: cada componente tiene un color propio\\\bottomrule
 \end{tabular}\end{table}
 
-\captura{wokwi_00_circuito_breadboard}{Circuito completo en Wokwi: dos breadboards, la Pico insertada y los 16 módulos fuera, en fila y sin girar}
+\captura{wokwi_00_circuito_actual}{Circuito completo en Wokwi: dos \emph{half breadboards}, la Pico W, el relé (izquierda) y el lector RFID (abajo a la derecha)}
 
-El diagrama se genera con \texttt{scripts/generar\_diagrama.py} a partir de la geometría medida en Wokwi (paso 9,6, filas, rieles y patas de cada parte). \texttt{scripts/validar\_circuito.py} comprueba pines, colores, solapes y que ningún cable cruce el cuerpo de otro componente; así el circuito se puede regenerar y mantener sin editarlo a mano.
+En hardware real el servo y el HC-SR04 necesitan 5\,V (en Wokwi van al riel de 3V3), el \texttt{ECHO} del HC-SR04 requiere un divisor de tensión y el DHT22 un \emph{pull-up} de 10\,k$\Omega$. El mapa completo de pines está en \texttt{docs/circuito.md}.
 
 % ================================================================ 6
-\section{Firmware (MicroPython)}
+\section{Firmware (MicroPython)}\label{sec:fw}
 \subsection{Organización modular}
 \begin{table}[H]\centering\small
 \begin{tabularx}{\linewidth}{@{}lX@{}}\toprule
 \textbf{Módulo} & \textbf{Responsabilidad}\\\midrule
 \texttt{main.py} & Conecta el Wi-Fi antes de iniciar los periféricos y arranca \texttt{asyncio}. Ante un error deja los actuadores en estado seguro y reinicia\\
-\texttt{app.py} & Orquestador: ISR, Timer, tareas, publicación, comandos y cola offline\\
+\texttt{app.py} & Orquestador: arma los servicios, el Timer, el watchdog y las tareas; sella y publica los mensajes\\
+\texttt{control.py} & Ciclo de control de 1\,Hz: lee sensores, avanza la FSM y mueve los actuadores\\
+\texttt{inputs.py} & ISR de los pulsadores con antirrebote y la tarea que las atiende\\
 \texttt{microgrid.py} & Lógica pura y comprobable en PC: balance de potencia, FSM y energía de la sesión\\
-\texttt{sensors.py} & Clases \texttt{SolarSensor}, \texttt{LoadSensor}, \texttt{ClimateSensor} y \texttt{VehicleSensor}\\
-\texttt{actuators.py} & Clases \texttt{Contactor}, \texttt{ConnectorLock}, \texttt{StatusLed}, \texttt{Buzzer} y \texttt{Display}\\
+\texttt{sensors.py}, \texttt{actuators.py} & Clases de los sensores (solar, carga, clima, vehículo) y de los actuadores (relé, servo, LED, buzzer, LCD)\\
+\texttt{rfid.py}, \texttt{billetera.py} & Lector MFRC522 por SoftSPI y la copia firmada de los saldos para cobrar sin internet\\
+\texttt{commands.py} & Verifica la firma HMAC, el destino, la antigüedad y que el comando no se repita, y lo ejecuta\\
+\texttt{network\_runner.py} & Wi-Fi, reloj, elección del broker (local primero, HiveMQ de respaldo), anuncio y cola offline\\
 \texttt{storage.py} & Registro local en la flash: CSV, JSONL, cola de reenvío y estado atómico\\
-\texttt{clock.py} & Reloj en ms: NTP, o la cabecera HTTP \texttt{Date} si el UDP está bloqueado\\
-\texttt{net.py}, \texttt{mqtt\_client.py} & Wi-Fi con reintentos y cliente MQTT 3.1.1\\
-\texttt{config.py} & Pines, tópicos, umbrales y tiempos en un solo lugar\\\bottomrule
+\texttt{clock.py} & Reloj en ms: NTP, la cabecera HTTP \texttt{Date} o, sin internet, la del backend\\
+\texttt{net.py}, \texttt{mqtt\_client.py} & Wi-Fi con reintentos y cliente MQTT 3.1.1 con TLS\\
+\texttt{lcd\_i2c.py}, \texttt{tasks.py}, \texttt{utils.py} & Controlador del LCD, lanzador de tareas y utilidades (log, HMAC)\\
+\texttt{config.py} & Pines, tópicos, umbrales y tiempos en un solo lugar; las claves van en \texttt{secretos.py}\\\bottomrule
 \end{tabularx}\end{table}
 
 \subsection{Programación orientada a eventos}
 Las ISR hacen lo mínimo: descartan los rebotes, anotan el evento y activan un \texttt{ThreadSafeFlag}. El trabajo real se hace fuera de la interrupción, en una tarea \texttt{asyncio}.
 
-\lstinputlisting[language=Python, firstline=100, lastline=118, firstnumber=100, caption={ISR de los pulsadores y callback del Timer (\texttt{app.py})}]{../../firmware/app.py}
+\lstinputlisting[language=Python, firstline=154, lastline=184, firstnumber=154, caption={ISR de los pulsadores con antirrebote (\texttt{inputs.py})}]{../../firmware/inputs.py}
 
-\lstinputlisting[language=Python, firstline=427, lastline=438, firstnumber=427, caption={Arranque: Timer de hardware a 1\,Hz y tareas concurrentes}]{../../firmware/app.py}
+\lstinputlisting[language=Python, firstline=736, lastline=768, firstnumber=736, caption={Arranque: Timer de hardware a 1\,Hz, watchdog y tareas concurrentes (\texttt{app.py})}]{../../firmware/app.py}
 
 \subsection{Algoritmo de potencia}
-\lstinputlisting[language=Python, firstline=73, lastline=99, firstnumber=73, caption={\texttt{power\_budget} en \texttt{microgrid.py}}]{../../firmware/microgrid.py}
+\lstinputlisting[language=Python, firstline=310, lastline=363, firstnumber=310, caption={\texttt{power\_budget} en \texttt{microgrid.py}}]{../../firmware/microgrid.py}
 
 \subsection{Almacenamiento local y marcas de tiempo atómicas}
 Cada mensaje recibe \texttt{seq} (un contador persistente) y \texttt{ts\_ms} (milisegundos UNIX como entero) en un único paso (\texttt{\_stamp}). El entero evita perder precisión, porque los \texttt{float} de MicroPython son de 32 bits.
@@ -272,8 +302,11 @@ En la flash se guardan cuatro archivos:
 \texttt{status} & nodo $\rightarrow$ backend & 1, retenido & \texttt{online} / \texttt{offline} (Last Will)\\
 \texttt{ack} & nodo $\rightarrow$ backend & 1 & resultado de cada comando\\
 \texttt{history} & nodo $\rightarrow$ backend & 1 & lecturas guardadas en la flash\\
-\texttt{cmd} & backend $\rightarrow$ nodo & 1 & \texttt{\{id, cmd, args, source\}}\\\bottomrule
+\texttt{cmd} & backend $\rightarrow$ nodo & 1 & \texttt{\{v, body, sig\}}: el comando en \texttt{body} y su firma HMAC\\
+\texttt{idtags} & backend $\rightarrow$ nodo & 1, retenido & lista firmada de manillas y saldos\\\bottomrule
 \end{tabular}\end{table}
+
+Todo el tráfico va por TLS: al puerto 8884 del broker local, con la CA propia, y al 8883 de HiveMQ, con \emph{Amazon Root CA 1}. La Pico usa \texttt{CERT\_REQUIRED} y el nombre del host, así que un broker con un certificado de otra CA o de otro nombre se rechaza.
 
 \begin{lstlisting}[language=json, numbers=none, caption={Ejemplo de mensaje \texttt{telemetry}}]
 {"v":1, "device":"ev01", "seq":412, "ts_ms":1795884288000, "iso":"2026-11-28T16:44:48.000Z",
@@ -292,17 +325,20 @@ En la flash se guardan cuatro archivos:
   \item \texttt{mute:on|off}
 \end{itemize}
 
-Cada comando tiene un \texttt{id}. Si el nodo no responde en 8\,s, el backend lo marca como \texttt{TIMEOUT}.
+Cada comando tiene un \texttt{id}. Si el nodo no responde en 8\,s, el backend lo marca como \texttt{TIMEOUT}. El nodo solo obedece comandos firmados con la clave compartida (\texttt{CMD\_KEY}), dirigidos a él, de menos de 5 minutos y que no haya ejecutado antes.
 
 % ================================================================ 8
 \section{Backend y base de datos SQLite}
 El backend (\texttt{backend/}) es un único proceso \texttt{asyncio} con estas partes:
 \begin{itemize}
-  \item un puente \texttt{paho-mqtt}, cuyo hilo entrega los mensajes a una cola \texttt{asyncio};
+  \item el broker MQTT local con TLS (modo híbrido, Sección~\ref{sec:hibrido});
+  \item dos puentes \texttt{paho-mqtt}, uno al broker local y otro a HiveMQ, cuyos hilos entregan los mensajes a una misma cola \texttt{asyncio}; el puente local copia a HiveMQ lo que publica la Pico;
   \item un procesador que guarda en SQLite y difunde por SSE;
-  \item el servicio de comandos;
+  \item el servicio de comandos firmados;
+  \item el cobro de las sesiones con manilla y la publicación de la lista firmada de saldos;
   \item las tareas de subida a ThingSpeak y de consulta de TalkBack;
-  \item un servidor \texttt{aiohttp} con la API REST y el panel web.
+  \item un gateway OCPP 1.6J opcional, con una CSMS mínima de demostración;
+  \item un servidor \texttt{aiohttp} con la API REST y el panel web con login.
 \end{itemize}
 
 \captura[.85\linewidth]{modelo_datos}{Modelo de datos (\texttt{sql/schema.sql})}
@@ -346,7 +382,7 @@ Las mismas consultas están disponibles en la CLI.
     \end{enumerate}
   \item En \emph{API Keys}, copiar el \emph{Channel ID}, la \emph{Write API Key} y la \emph{Read API Key} en \texttt{.env}: \path{THINGSPEAK_CHANNEL}, \path{THINGSPEAK_WRITE_KEY} y \path{THINGSPEAK_READ_KEY}.
   \item \emph{Apps $\rightarrow$ TalkBack $\rightarrow$ New TalkBack}: nombre \emph{EV SmartCharge comandos}. Copiar el \emph{TalkBack ID} y la \emph{API Key} en \path{THINGSPEAK_TALKBACK_ID} y \path{THINGSPEAK_TALKBACK_KEY}.
-  \item Reiniciar el backend. Cada 16\,s sube la última lectura con \texttt{POST /update.json}, porque el plan gratuito admite una actualización cada 15\,s. Cada 10\,s consulta \path{/talkbacks/<id>/commands/execute.json}.
+  \item Reiniciar el backend. Cada 20\,s (\path{THINGSPEAK_INTERVAL_S}) sube la última lectura con \texttt{POST /update.json}, porque el plan gratuito admite una actualización cada 15\,s. Cada 10\,s consulta \path{/talkbacks/<id>/commands/execute.json}.
   \item Para enviar un comando desde la nube: en el TalkBack, \emph{Add a new command}, por ejemplo \texttt{set\_mode:eco}. El backend lo toma, lo valida, lo publica en \texttt{cmd} y registra el ACK con origen \texttt{thingspeak}.
 \end{enumerate}
 
@@ -358,27 +394,37 @@ Las claves solo están en \texttt{.env}, que no se sube al repositorio (\texttt{
 \captura{wokwi_10_comando_talkback}{Comando \texttt{set\_limit:7.5} escrito en ThingSpeak TalkBack: el nodo lo recibe por MQTT (origen \texttt{thingspeak}) y confirma con ACK}
 \captura{panel_07_comando_nube}{Panel: auditoría del comando llegado desde la nube con su latencia}
 
+% ================================================================ 9b
+\section{Seguridad}
+\begin{itemize}
+  \item \textbf{MQTT cifrado.} TLS con el certificado validado en la Pico y en el backend, tanto con HiveMQ como con el broker local. Las claves privadas del broker local quedan en \texttt{data/certs/}, fuera del repositorio.
+  \item \textbf{Comandos firmados.} HMAC-SHA256 con \texttt{CMD\_KEY}, con destino, vencimiento de 5 minutos y sin repeticiones. La lista de saldos va firmada igual, y la Pico descarta una lista falsa o más vieja.
+  \item \textbf{Panel con login.} Usuario y clave (\texttt{PANEL\_PASSWORD}) con una cookie firmada; el panel escucha solo en \texttt{127.0.0.1}.
+  \item \textbf{Watchdog.} Si el bucle de control se cuelga, la Pico se reinicia sola a los 8\,s.
+  \item \textbf{Secretos fuera del código.} Las claves viven en \texttt{.env} y \texttt{firmware/secretos.py}, que no se suben al repositorio.
+\end{itemize}
+
 % ================================================================ 10
 \section{Pruebas}
 \begin{itemize}
-  \item \textbf{Pruebas automáticas.} Hay 22 pruebas con \texttt{pytest}:
+  \item \textbf{Pruebas automáticas.} Hay 94 pruebas con \texttt{pytest} que corren en la computadora, sin placa:
     \begin{itemize}
-      \item el balance de potencia en cada modo;
-      \item la reducción de potencia por temperatura;
-      \item las transiciones de la FSM: pausa, falla, E-STOP y restablecimiento;
-      \item la energía de la sesión;
-      \item el analizador de comandos de TalkBack;
-      \item la lista blanca;
-      \item el flujo comando $\rightarrow$ ACK $\rightarrow$ base de datos;
-      \item la idempotencia de las lecturas reenviadas.
+      \item el balance de potencia en cada modo, la reducción por temperatura y las transiciones de la FSM;
+      \item la codificación y decodificación de los paquetes MQTT, la idempotencia en SQLite y el flujo comando $\rightarrow$ ACK $\rightarrow$ base de datos;
+      \item la firma de los comandos entre el backend y la Pico: alterados, vencidos, repetidos o sin clave se rechazan;
+      \item el RFID, el cobro, la billetera sin internet y el historial de pagos;
+      \item el gateway OCPP 1.6J contra la CSMS de demostración;
+      \item el login del panel;
+      \item el modo híbrido: el cliente MQTT del firmware contra el broker local con TLS, los retenidos, el testamento, el rechazo de un certificado ajeno, el descarte del eco y el paso a HiveMQ.
     \end{itemize}
   \item \textbf{Prueba de integración en Wokwi.} \texttt{scripts/demo\_wokwi.py} maneja la simulación real: mueve los deslizadores de los sensores, pulsa los botones y envía comandos por la API. Va tomando las capturas de la Sección~\ref{sec:demo}.
 \end{itemize}
 
 \begin{lstlisting}[numbers=none]
 > python -m pytest -q
+........................................................................ [ 76%]
 ......................                                                   [100%]
-22 passed
+94 passed
 \end{lstlisting}
 
 % ================================================================ 11
@@ -404,20 +450,23 @@ Cada captura corresponde a un paso del guion de la demo. Las de Wokwi muestran e
 % ================================================================ 12
 \section{Instalación y uso}
 \begin{enumerate}
-  \item \textbf{Wokwi en el navegador.} Abrir \url{https://wokwi.com/projects/new/micropython-pi-pico-w}, subir los \texttt{.py} de \texttt{firmware/}, reemplazar \texttt{diagram.json} y pulsar Play. También se puede importar el ZIP de \texttt{entregables/}.
+  \item \textbf{Wokwi en el navegador.} Abrir \url{https://wokwi.com/projects/new/micropython-pi-pico-w}, subir los \texttt{.py} de \texttt{firmware/} (con \texttt{secretos.py}), reemplazar \texttt{diagram.json} y pulsar Play. También se puede importar el ZIP de \texttt{entregables/}. Desde el navegador la Pico no llega a la computadora, así que usa HiveMQ; el modo híbrido completo requiere VS Code.
   \item \textbf{Wokwi en VS Code.} Con la extensión \emph{Wokwi Simulator}:
     \begin{enumerate}
       \item Abrir la carpeta \texttt{firmware/}. Ahí están \texttt{wokwi.toml}, \texttt{diagram.json} y el firmware \path{RPI_PICO_W-20260406-v1.28.0.uf2}.
       \item Ejecutar \emph{F1 $\rightarrow$ Wokwi: Start Simulator}.
-      \item Con la simulación visible, ejecutar \texttt{subir\_a\_wokwi.bat}. Este copia los 11 módulos con \texttt{mpremote} por el puerto RFC2217 4000 y reinicia la Pico W.
+      \item Arrancar primero el backend (paso siguiente), para que escriba la CA del broker local en \texttt{secretos.py}.
+      \item Con la simulación visible, ejecutar \texttt{subir\_a\_wokwi.bat}. Este copia los 19 módulos y \texttt{secretos.py} con \texttt{mpremote} por el puerto RFC2217 4000 y reinicia la Pico W.
     \end{enumerate}
   \item \textbf{Backend.}
 \begin{lstlisting}[numbers=none]
 python -m venv .venv
 .venv\Scripts\pip install -r requirements.txt
 copy .env.example .env
-.venv\Scripts\python -m backend.main      # panel en http://127.0.0.1:8000
+copy firmware\secretos.example.py firmware\secretos.py
+.venv\Scripts\python -m backend.main      # panel en http://127.0.0.1:<WEB_PORT>
 \end{lstlisting}
+  La misma clave \texttt{CMD\_KEY} va en \texttt{.env} y en \texttt{secretos.py}. Al arrancar, el backend levanta el broker local en el puerto 8884 y se conecta también a HiveMQ.
   \item \textbf{Históricos.} \texttt{python -m backend.cli eventos}, o bien \path{sqlite3 data/evcharge.db < sql/consultas.sql}.
   \item \textbf{Documentación.} \texttt{python scripts/compilar\_docs.py}.
 \end{enumerate}
@@ -426,6 +475,7 @@ copy .env.example .env
 \section{Conclusiones}
 \begin{itemize}
   \item La lógica de seguridad se ejecuta en el borde: ni el E-STOP ni la falla térmica dependen de la red. La nube agrega supervisión, histórico y control remoto sin quedar en el camino crítico.
+  \item El modo híbrido separa lo local de lo virtual: con un broker dentro del backend, el panel, los comandos y el cobro funcionan sin internet, y cuando hay red los datos llegan igual a HiveMQ y ThingSpeak. La Pico elige sola el camino disponible.
   \item Separar ISR, Timer y tareas \texttt{asyncio} mantiene la interrupción en microsegundos. Las operaciones lentas (red, LCD, flash) no bloquean el control.
   \item Juntar \texttt{seq} con \texttt{ts\_ms} y la restricción \texttt{UNIQUE} hace que el reenvío tras una desconexión sea seguro: no se pierden datos y no se duplican.
   \item Auditar cada comando con su ACK y su latencia permite saber qué se ordenó, desde dónde y si el equipo lo cumplió, algo indispensable en infraestructura eléctrica.

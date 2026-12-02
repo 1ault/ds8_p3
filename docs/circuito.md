@@ -1,96 +1,136 @@
-# Circuito en Wokwi: disposición, pines y cableado
+# El circuito en Wokwi
 
-El circuito completo está en [`firmware/diagram.json`](../firmware/diagram.json).
-Se genera con [`scripts/generar_diagrama.py`](../scripts/generar_diagrama.py) y se
-valida con [`scripts/validar_circuito.py`](../scripts/validar_circuito.py).
+Este documento cuenta cómo está armado el circuito del cargador: qué hay en
+cada lugar, a qué pin va cada cosa y por qué se decidió así. El circuito vive
+en [`firmware/diagram.json`](../firmware/diagram.json) y es exactamente el
+mismo que tiene el proyecto
+[ds8_p3 en Wokwi](https://wokwi.com/projects/481987577531457537), así que lo
+que ves aquí es lo que ves al abrirlo en el navegador.
 
-> **Estado del repositorio (01/12/2026).** El `diagram.json` actual es el
-> **half-board de 19 partes y 55 conexiones, con relé**. Arranca en Wokwi; el
-> validador marca 107 fallos de orden porque el layout tiene botones y
-> resistencias girados y varios solapes. El informe, el ZIP y las capturas
-> `wokwi_01..10` son del full-board. Ver [`checklist.md`](checklist.md).
+![Circuito actual](capturas/wokwi_00_circuito_actual.png)
 
-## Reglas de disposición
+Hoy son **20 partes y 62 conexiones**: los 16 módulos con los que arrancó el
+proyecto, más el **relé** que hace de contactor y el **lector RFID MFRC522**
+con el que se paga cada sesión desde un saldo prepago simulado. Cómo funciona
+el pago se explica en [`ocpp_rfid.md`](ocpp_rfid.md).
 
-1. **Dos breadboards de 830 puntos**, lado a lado (`bb1` en `left=0`,
-   `bb2` en `left=674`), alineadas.
-2. **Solo la Pico W va insertada**, entre las columnas 22 y 41 de `bb1`
-   (GP0–GP15 en la fila `h`; GP16–VBUS en la fila `c`). Es la única parte con
-   `rotate` (270°), porque de otra forma sus 40 pines no entran en los agujeros.
-3. **Los 16 módulos van fuera de las placas**, en una sola fila horizontal
-   sobre el espacio libre, con la parte superior alineada y **sin girar**
-   (`rotate` omitido). Wokwi tiene problemas al rotar partes; aquí no se rota
-   ninguna.
-4. **Nada se superpone**: cada módulo tiene su caja reservada y ningún cable
-   pasa por encima del cuerpo de otro componente.
-5. **Las dos placas se usan**: los módulos que quedan sobre `bb2` bajan a una
-   columna propia (fila `b`) y un puente sale de esa columna hacia la columna
-   del pin de la Pico en `bb1`.
+## Cómo está repartido
 
-## Colores
+Hay dos *half breadboards* y la Pico W va en medio de las dos, girada para
+que sus dos filas de pines queden horizontales. Las placas no están para
+"enchufar" módulos, sino sobre todo para repartir la alimentación: sus rieles
+llevan 3V3 y GND a casi todo el circuito.
 
-| Color | Uso |
-|---|---|
-| Rojo | 3V3 y 5 V (VBUS) |
-| Negro | GND |
-| Verde, morado, naranja, magenta, lima, azul, blanco, cian, violeta, dorado | una señal por color |
+La placa de la **izquierda** alimenta lo que está a ese lado: el relé, el
+potenciómetro, el LED amarillo de "Salida EV", el buzzer, el LCD, la
+fotorresistencia y el servo. La de la **derecha** tiene insertados los dos
+pulsadores (el rojo de E-STOP y el verde de SESIÓN) y desde sus rieles se
+alimentan el DHT22, el LED RGB, el sensor ultrasónico y el lector RFID.
 
-## Mapa de pines
+Arriba quedan los módulos que uno quiere ver de un vistazo (el LCD, el
+DHT22, el LED RGB, el HC-SR04, el potenciómetro, el LED de salida y el
+buzzer). A la izquierda están el relé y la fotorresistencia, y abajo el
+lector RFID y el servo.
 
-### Señales
+Todos los cables van en ángulo recto y cada señal tiene su propio color; el
+rojo es siempre alimentación y el negro siempre tierra. Los siete cables del
+lector RFID bajan juntos desde la Pico, en paralelo y sin cruzarse, y el de
+3.3V rodea el lector por debajo hasta el riel.
 
-| Componente | Pata | Pin de la Pico | Color |
+## A qué pin va cada cosa
+
+| Componente | Pata | Pin de la Pico | Color del cable |
 |---|---|---|---|
 | DHT22 | SDA | GP28 | verde |
 | Potenciómetro | SIG | GP27 | morado |
-| LDR | AO | GP26 | naranja |
-| LED RGB (R, con 220 Ω) | — | GP22 | magenta |
-| LED RGB (G, con 220 Ω) | — | GP21 | lima |
-| LED RGB (B, con 220 Ω) | — | GP20 | azul |
-| Pulsador E-STOP | 1.r | GP19 | blanco |
-| Pulsador SESIÓN | 1.r | GP18 | cian |
+| Fotorresistencia (LDR) | AO | GP26 | naranja |
+| LED RGB, rojo (con 220 Ω) | — | GP22 | rojo |
+| LED RGB, verde (con 220 Ω) | — | GP21 | lima |
+| LED RGB, azul (con 220 Ω) | — | GP20 | azul |
+| Pulsador E-STOP | columna 10 de la placa derecha | GP19 | blanco |
+| Pulsador SESIÓN | columna 22 de la placa derecha | GP18 | cian |
 | HC-SR04 | TRIG | GP17 | violeta |
-| HC-SR04 | ECHO | GP16 | dorado |
+| HC-SR04 | ECHO | GP16 | naranja |
 | Relé | IN | GP2 | naranja |
 | Servo | PWM | GP3 | naranja |
 | LCD I²C | SDA | GP4 | azul |
 | LCD I²C | SCL | GP5 | dorado |
-| Buzzer | 2 | GP6 | morado |
+| Buzzer | 2 | GP6 | blanco |
+| RFID MFRC522 | MISO | GP8 | morado |
+| RFID MFRC522 | RST | GP9 | gris |
+| RFID MFRC522 | SCK | GP10 | azul |
+| RFID MFRC522 | MOSI | GP11 | naranja |
+| RFID MFRC522 | SDA (CS) | GP13 | verde |
 
-### Alimentación
+El `IRQ` del lector queda sin conectar; para leer una tarjeta basta con
+preguntarle al lector cada cierto tiempo (el firmware lo hace cada 250 ms).
 
-| Red | Patas |
-|---|---|
-| 3V3 | DHT22 VCC, LDR VCC, potenciómetro VCC, LCD VCC, relé COM, Pico 3V3 |
-| 5 V (VBUS) | relé VCC, servo V+, HC-SR04 VCC, Pico VBUS |
-| GND | DHT22, LDR, potenciómetro, LCD, RGB COM, LED EV cátodo, pulsadores 2.r, buzzer 1, relé, servo, HC-SR04 y Pico GND |
+Sobre los pines del RFID hay una decisión que vale la pena explicar. El
+lector va por **SPI1**, el bus SPI por hardware de la Pico, y ese bus solo
+acepta ciertos pines: el reloj (SCK) en GP10 o GP14, los datos de salida
+(MOSI) en GP11 o GP15 y los de entrada (MISO) en GP8 o GP12. Elegimos GP10,
+GP11 y GP8 porque quedan pegados al lector en el borde inferior de la Pico.
+La selección del chip (GP13) y el reinicio (GP9) son pines comunes que el
+firmware maneja a mano.
 
-La salida EV no ocupa GPIO: el contacto **NO** del relé alimenta la resistencia
-de 220 Ω y el LED amarillo; cuando el relé cierra, el LED enciende.
+En un primer intento probamos un bloque seguido de GP9 a GP13 para que los
+cables no se cruzaran, pero con ese orden MISO y SCK caían en pines que SPI1
+no acepta. Por eso el cable de MISO, que sale de GP8, cruza los de GP9 y de
+la tierra: es el precio de usar el bus por hardware, y vale la pena.
 
-## Cómo regenerar y validar
+## La alimentación
+
+Los cuatro rieles positivos de las dos placas están unidos entre sí y todos
+llevan **3V3**, que sale de la Pico. Los rieles negativos llevan **GND**. Así,
+cualquier módulo toma corriente del riel que le queda más cerca.
+
+La única excepción es la bobina del relé, que se alimenta de **VBUS** (los 5 V
+del USB), porque un módulo de relé real está pensado para 5 V.
+
+## El relé y la salida al vehículo
+
+El relé hace el papel del contactor de un cargador de verdad: cuando el
+firmware decide que hay que cargar, cierra el relé y la "corriente" llega al
+vehículo. En la simulación ese vehículo es el LED amarillo de "Salida EV".
+
+Las conexiones quedan así: `IN` va a GP2, que es el pin con el que el
+firmware lo controla; `VCC` va a VBUS y `GND` al riel de tierra. Del lado del
+contacto, `COM` toma 3V3 del riel y `NO` (normalmente abierto) va a la
+resistencia de 220 Ω del LED amarillo. Cuando el relé cierra, el LED se
+enciende.
+
+El contacto `NC` (normalmente cerrado) se dejó libre a propósito: si se
+conectara, el LED estaría encendido justo cuando el relé está abierto, que es
+lo contrario de lo que queremos.
+
+## Cómo sacar una captura nueva
+
+Si cambias el circuito y quieres una imagen actualizada, este script abre el
+`diagram.json` en Wokwi con un Chrome sin ventana y guarda la captura:
 
 ```powershell
-# regenera firmware/diagram.json y ejecuta el validador
-.venv\Scripts\python scripts\generar_diagrama.py
-
-# solo valida el JSON actual
-.venv\Scripts\python scripts\validar_circuito.py
-
-# lo abre en Wokwi (Chrome headless) y guarda una captura
 .venv\Scripts\python scripts\ver_circuito.py .tmp\circuito.png
 ```
 
-El validador comprueba ids, pines existentes, que la Pico sea la única parte
-girada, que no haya solapes, que ningún cable cruce otro componente y que los
-colores correspondan a GND / alimentación / señal.
+En el repositorio también están `scripts/generar_diagrama.py` y
+`scripts/validar_circuito.py`, pero son de un diseño anterior en el que el
+circuito se generaba por código sobre dos breadboards grandes. El circuito
+actual se armó a mano en Wokwi, así que esos dos scripts ya no aplican; de
+hecho, el validador se detiene al encontrar el lector RFID porque no lo
+conoce.
 
-## Notas de hardware real
+## Si algún día se arma en físico
 
-- El **HC-SR04** se alimenta a 5 V y su `ECHO` entrega 5 V. En una Pico real
-  hay que intercalar un divisor (por ejemplo 1 kΩ / 2 kΩ) antes de GP16; en
-  Wokwi se conecta directo.
-- El **DHT22** necesita una resistencia de *pull-up* de 10 kΩ entre `SDA` y
-  3V3 en hardware real; Wokwi lo simula sin ella.
-- El **servo** y el **relé** consumen más de lo que conviene sacar del 3V3 de
-  la Pico: usa una fuente de 5 V para ambos y une las tierras.
+Wokwi es bastante permisivo con algunas cosas que en una protoboard real
+importan:
+
+- El **servo** y el **HC-SR04** están conectados al riel de 3V3 porque en la
+  simulación funcionan igual, pero en la vida real necesitan 5 V. Habría que
+  alimentarlos desde VBUS o desde una fuente aparte, uniendo las tierras.
+- El pin `ECHO` del HC-SR04 devuelve 5 V, y la Pico solo tolera 3,3 V. Hace
+  falta un divisor de tensión (por ejemplo 1 kΩ y 2 kΩ) antes de GP16.
+- El **DHT22** necesita una resistencia de *pull-up* de 10 kΩ entre su pin de
+  datos y 3V3; Wokwi la simula sin que la pongas.
+- El contacto del **relé** aquí solo enciende un LED. En un cargador real ese
+  contacto movería el contactor de potencia, que es otra escala de corriente
+  completamente distinta.

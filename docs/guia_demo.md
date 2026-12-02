@@ -1,11 +1,14 @@
-# Guía de demostración y sustentación
+# La demostración
 
-Guion para presentar el proyecto en **8–10 minutos** y lista de evidencias.
-La sustentación vale el **50 %** de la nota, así que conviene ensayarla.
+La sustentación vale el **50 %** de la nota, así que merece tanto cuidado como
+el código. Aquí hay un guion para contar el proyecto en 8 a 10 minutos, las
+preguntas que suelen hacer y la lista de evidencias que conviene tener a
+mano. Lo mejor que puedes hacer con esto es ensayarlo un par de veces en voz
+alta.
 
----
+## Cinco minutos antes
 
-## 1. Preparación (5 minutos antes)
+Levanta el backend:
 
 ```powershell
 cd C:\Users\Usuario\code\iot_sem
@@ -13,111 +16,117 @@ cd C:\Users\Usuario\code\iot_sem
 .venv\Scripts\python -m backend.main
 ```
 
-Dejar abiertas:
+Y deja abiertas estas ventanas, para no andar buscándolas en vivo:
 
-- <http://127.0.0.1:8000> (panel).
-- Wokwi con el proyecto cargado y **Play** pulsado.
-- El canal de ThingSpeak y TalkBack (si hay claves).
-- Una terminal para la CLI.
+- el panel en <http://127.0.0.1:8000> (o el puerto de `WEB_PORT`), ya con la
+  sesión iniciada;
+- el proyecto [ds8_p3](https://wokwi.com/projects/481987577531457537) en
+  Wokwi, ya con **Play** pulsado;
+- el canal de ThingSpeak y TalkBack, si configuraste las claves;
+- y una terminal libre para la CLI.
 
-Verificar antes de entrar:
+Antes de entrar, confirma que todo responde:
 
 ```powershell
-.venv\Scripts\python -m pytest -q          # 23 passed
+.venv\Scripts\python -m pytest -q
 .venv\Scripts\python -m backend.cli lecturas --n 3
 ```
 
-Plan B sin Internet: el panel y SQLite funcionan; mostrar el histórico ya
-guardado y el video de respaldo. Si Wokwi-GUEST no entrega IP, detener y
-volver a iniciar la simulación.
+Deberías ver `94 passed` y tres lecturas recientes.
 
----
+**Si algo falla en el momento:** sin Internet, el panel y SQLite siguen
+funcionando, así que puedes mostrar el histórico ya guardado y el video de
+respaldo. Si Wokwi se queda sin IP en `Wokwi-GUEST`, detén la simulación y
+vuelve a darle Play; suele bastar.
 
-## 2. Guion de la demostración
+## El guion
 
-| Tiempo | Qué mostrar | Qué decir |
+Esta es una forma de repartir el tiempo. No hace falta decir las frases tal
+cual; son la idea de cada momento.
+
+| Minuto | Qué muestras | Qué cuentas |
 |---|---|---|
-| 0:00 | Diagrama de arquitectura | "Cuatro capas: Pico W, broker MQTT, backend Python y nube/panel" |
-| 0:45 | Circuito en Wokwi | "Cuatro sensores, dos pulsadores y cinco actuadores sobre dos breadboards" |
-| 1:30 | Monitor serie | "WiFi, NTP/HTTP, LCD en 0x27 y telemetría cada 5 s" |
-| 2:15 | Panel | "KPIs, gráfica de la última hora y eventos por SSE" |
-| 3:00 | Pulsar **SESIÓN** (o `start`) | "La FSM pasa a CHARGING y el relé cierra el contactor" |
-| 3:45 | Cambiar a **eco** y demanda alta | "Solo usa excedente solar; si no alcanza, PAUSED" |
-| 4:30 | `demand_response 2.0` | "La distribuidora limita el cargador a 2 kW" |
-| 5:15 | DHT22 a 62 °C | "FAULT por sobretemperatura, sirena y relé abierto" |
-| 5:45 | Reset + **E-STOP** | "La IRQ abre el relé en milisegundos" |
-| 6:15 | `python -m backend.cli comandos` | "Cada comando con origen, estado y latencia" |
-| 6:45 | ThingSpeak / TalkBack | "Los mismos datos en la nube y un comando de vuelta" |
-| 7:30 | `pytest -q` | "23 pruebas de lógica, MQTT y SQLite" |
-| 8:00 | Código | "FSM pura, cliente MQTT propio, cola offline, SQL parametrizado" |
-| 8:30 | Cierre | "Limitaciones y trabajo futuro" |
+| 0:00 | el diagrama de arquitectura | "Son cuatro capas: la Pico W, el broker MQTT, el backend en Python y la nube con el panel." |
+| 0:45 | el circuito en Wokwi | "Cuatro sensores, dos botones, cinco actuadores y un lector RFID, en dos breadboards pequeñas." |
+| 1:30 | el monitor serie | "Se conecta al WiFi, pone el reloj en hora, encuentra el LCD en 0x27 y manda telemetría cada 5 segundos." |
+| 2:15 | el panel | "Aquí están los indicadores, la gráfica de la última hora y los eventos en vivo." |
+| 3:00 | pulsas **SESIÓN** (o mandas `start`) | "El cargador pasa a CHARGING y el relé cierra el circuito hacia el auto." |
+| 3:45 | modo **eco** y subes el consumo | "En eco solo usa el sobrante solar; si no alcanza, se pausa." |
+| 4:30 | `demand_response:2.0` | "La distribuidora le pide al cargador que no pase de 2 kW." |
+| 5:15 | subes el DHT22 a 62 °C | "Demasiado calor: entra en falla, suena la sirena y el relé se abre." |
+| 5:45 | reset y luego **E-STOP** | "La parada de emergencia abre el relé al instante, desde la interrupción." |
+| 6:15 | `python -m backend.cli comandos` | "Cada comando queda registrado con su origen, su estado y cuánto tardó." |
+| 6:45 | ThingSpeak y TalkBack | "Los mismos datos en la nube, y una orden que viaja de vuelta al cargador." |
+| 7:30 | `pytest -q` | "Ochenta y siete pruebas de la lógica, de MQTT, de SQLite, del RFID, de OCPP, del login, de la seguridad de los comandos y del cobro sin internet." |
+| 8:00 | el código | "La lógica no toca hardware, el cliente MQTT es nuestro, hay cola offline y el SQL va parametrizado." |
+| 8:30 | el cierre | "Lo que falta y lo que haríamos después." |
 
-### Comandos útiles
+Algunos comandos que vienen bien durante la demo:
 
 ```powershell
-# panel y CLI
 .venv\Scripts\python -m backend.cli lecturas --n 10
 .venv\Scripts\python -m backend.cli eventos --nivel critical
 .venv\Scripts\python -m backend.cli sesiones
 .venv\Scripts\python -m backend.cli estadisticas --horas 24
 .venv\Scripts\python -m backend.cli enviar "set_mode:eco"
-
-# SQL directo
+.venv\Scripts\python -m backend.cli enviar "demand_response:2.0"
 sqlite3 data/evcharge.db < sql/consultas.sql
 ```
 
-En TalkBack, escribir `set_limit:7.5` y mostrar cómo aparece el comando con
-origen `thingspeak` en la tabla.
+Para lucir TalkBack, escribe `set_limit:7.5` en la cola y muestra cómo el
+comando aparece en el panel con origen `thingspeak`.
 
----
+## Lo que suele preguntar el jurado
 
-## 3. Preguntas frecuentes del jurado
-
-| Pregunta | Respuesta corta |
+| Pregunta | Una respuesta corta |
 |---|---|
-| ¿Por qué una Pico W y no un ESP32? | El proyecto pidió Pico W; tiene WiFi, ADC, PWM e I²C suficientes y MicroPython con `asyncio` |
-| ¿Por qué un backend en medio? | SQLite no cabe en la Pico; el backend valida comandos, audita, reintenta y desacopla la nube |
-| ¿Cómo garantizan la entrega de comandos? | QoS 1 + ACK con `id`; sin ACK en 8 s queda `TIMEOUT` |
-| ¿Qué pasa si se cae el WiFi? | Reintentos con backoff, Last Will `offline`, cola local y reenvío al volver |
-| ¿Cómo evitan lecturas duplicadas? | `UNIQUE (dispositivo, seq, ts_nodo)` + `INSERT OR IGNORE` |
-| ¿Por qué el timestamp es entero? | Los `float` de 32 bits de la Pico pierden precisión; se usa `ts_ms` entero |
-| ¿Cómo se calcula la potencia? | `límite_red + solar − demanda`, con modo eco, derate por temperatura y mínimo de 1,4 kW |
-| ¿Qué pasa si el vehículo se retira? | La FSM cierra la sesión y pasa a `AVAILABLE` |
-| ¿Es seguro el broker público? | No para producción: es una demo; habría que usar TLS 8883 y credenciales |
-| ¿Por qué SSE y no WebSocket? | Un solo sentido, reconexión nativa del navegador y menos dependencias |
-| ¿Qué falta? | Relé en el diagrama actual, persistir ajustes, autenticación del panel y CI |
-| ¿Cómo probaron sin hardware? | 23 tests en CPython + Wokwi + validador del circuito |
+| ¿Por qué una Pico W y no un ESP32? | Es la placa del curso, y tiene WiFi, ADC, PWM e I²C de sobra, además de MicroPython con `asyncio`. |
+| ¿Para qué un backend en medio? | SQLite no cabe en la Pico. El backend además valida y registra comandos, reintenta y separa la nube del resto. |
+| ¿Cómo saben que un comando llegó? | Va con QoS 1 y el nodo responde con un ACK que trae el mismo `id`. Sin respuesta en 8 s, queda `TIMEOUT`. |
+| ¿Qué pasa si se cae el WiFi? | Reintenta con esperas crecientes, el *Last Will* avisa que quedó `offline`, guarda en una cola local y reenvía al volver. |
+| ¿Cómo evitan lecturas duplicadas? | Hay una restricción única sobre dispositivo, secuencia y hora, y se inserta con `INSERT OR IGNORE`. |
+| ¿Por qué la hora va como entero? | Los números decimales de la Pico son de 32 bits y pierden precisión con milisegundos; por eso `ts_ms` es entero. |
+| ¿Cómo calculan la potencia? | Límite de red más solar menos consumo, con modo eco, reducción por calor y un mínimo de 1,4 kW. |
+| ¿Y si el auto se va? | La sesión se cierra sola y el cargador vuelve a `AVAILABLE`. |
+| ¿Es seguro el broker público? | Va cifrado con TLS en el 8883 y los comandos van firmados, así que nadie puede mover el cargador. Pero cualquiera puede leer los tópicos, así que para producción haría falta un broker privado (ver [`seguridad.md`](seguridad.md)). |
+| ¿Por qué SSE y no WebSocket? | Los datos van en un solo sentido, el navegador reconecta solo y no hace falta otra librería. |
+| ¿Para qué está el lector RFID? | Para identificar al usuario y cobrar de un saldo prepago simulado. Ya funciona: la Blue Card inicia la sesión y la Red Card se rechaza (ver [`ocpp_rfid.md`](ocpp_rfid.md)). |
+| ¿Y OCPP? | El backend hace de puente: la Pico sigue en MQTT y el backend habla OCPP 1.6J con la CSMS. Para la demo hay una CSMS mínima en el mismo backend (ver [`ocpp_rfid.md`](ocpp_rfid.md)). |
+| ¿Y si alguien manda un `stop` al broker? | La Pico no lo ejecuta: cada comando va firmado con HMAC-SHA256 y vence a los 5 minutos. Todo el MQTT va por TLS con el certificado validado. |
+| ¿Y si se cae internet? | La Pico sigue cargando y cobrando sola: tiene una copia firmada de los saldos, corta cuando se acaba y guarda hasta 200 mensajes para mandarlos al volver. El panel deja de verla hasta que vuelve, y entonces el backend registra los cobros sin repetir ninguno (ver [`arquitectura.md`](arquitectura.md#cómo-se-cobra-sin-internet)). |
+| ¿Qué falta? | Un broker privado, CI y un pago real (hoy es simulado). |
+| ¿Cómo lo probaron sin hardware? | Con 94 pruebas que corren en la computadora y con la simulación completa en Wokwi. |
 
-> Si preguntan por el relé: reconocer que la variante actual del
-> `diagram.json` lo omite y que el diseño de referencia/informe sí lo incluye.
-> Es mejor decirlo que defender una captura que no coincide.
+Un consejo general: si te preguntan por algo que no está terminado, dilo
+tal cual. Es mucho mejor reconocerlo y explicar cómo se haría que defender
+algo que no coincide con lo que se ve en pantalla.
 
----
+## Las evidencias
 
-## 4. Evidencias que hay que tener
+Conviene tener una captura o una ventana lista de cada una:
 
-| Evidencia | Dónde | Qué debe verse |
+| Evidencia | Dónde | Qué tiene que verse |
 |---|---|---|
-| Panel en operación | `127.0.0.1:8000` | KPIs, gráfica y eventos |
-| Monitor serie | Wokwi | WiFi, LCD y telemetría |
-| Circuito | Wokwi | dos breadboards y módulos |
-| CLI | terminal | históricos, eventos y comandos |
-| ThingSpeak | thingspeak.com | 8 campos con gráficas |
+| El panel funcionando | `127.0.0.1:8000` | los indicadores, la gráfica y los eventos |
+| El monitor serie | Wokwi | WiFi, LCD y telemetría |
+| El circuito | Wokwi | las dos breadboards, el relé y el RFID |
+| La CLI | la terminal | históricos, eventos y comandos |
+| ThingSpeak | thingspeak.com | los 8 campos con sus gráficas |
 | TalkBack | thingspeak.com | un comando en la cola |
-| SQLite | terminal | filas en `lecturas`, `eventos`, `comandos` |
-| GitHub | github.com | README y estructura |
-| Pruebas | terminal | `23 passed` |
+| SQLite | la terminal | filas en `lecturas`, `eventos` y `comandos` |
+| GitHub | github.com | el README y la estructura del repositorio |
+| Las pruebas | la terminal | `94 passed` |
 
-Las capturas `wokwi_01..10`, el ZIP y el informe son del layout full-board del
-28/11. El `diagram.json` actual es el half-board con relé; antes de entregar hay
-que regenerar esos artefactos o volver al full-board (ver
-[`checklist.md`](checklist.md)).
+Una advertencia: las capturas `wokwi_01` a `wokwi_10`, el ZIP de Wokwi y el
+informe todavía muestran el montaje anterior. El circuito de hoy está en
+[`capturas/wokwi_00_circuito_actual.png`](capturas/wokwi_00_circuito_actual.png),
+y el resto se vuelve a generar cuando el firmware quede cerrado (los pasos
+están en [`checklist.md`](checklist.md)).
 
----
+## Lo que se entrega
 
-## 5. Cierre
-
-Entregables mínimos: repositorio en GitHub, ZIP de Wokwi, informe, capturas
-propias, canal de ThingSpeak y sustentación. La lista oficial está en
-[`checklist.md`](checklist.md) y la matriz del enunciado en
+Como mínimo: el repositorio en GitHub, el ZIP de Wokwi, el informe, las
+capturas propias, el canal de ThingSpeak y la sustentación. La lista completa
+está en [`checklist.md`](checklist.md), y cómo cumple el proyecto cada punto
+del enunciado, en
 [`cumplimiento_requisitos.md`](cumplimiento_requisitos.md).

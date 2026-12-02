@@ -6,7 +6,9 @@
 --    lecturas       telemetria con marca de tiempo del nodo y de recepcion
 --    eventos        cambios de estado, fallas, E-STOP, sobrecarga de red...
 --    comandos       auditoria de comandos enviados (panel, CLI, ThingSpeak)
---    sesiones_carga resumen de cada sesion de carga (energia, costo, motivo)
+--    sesiones_carga resumen de cada sesion de carga (energia, costo, motivo,
+--                   manilla que la pago y saldo que le quedo)
+--    idtags         manillas RFID con saldo prepago SIMULADO (no hay pago real)
 --
 --  Las marcas de tiempo se guardan como REAL (segundos UNIX UTC con ms)
 --  y como texto ISO-8601 para lectura humana.
@@ -92,8 +94,65 @@ CREATE TABLE IF NOT EXISTS sesiones_carga (
     duracion_s    INTEGER NOT NULL,
     costo_usd     REAL NOT NULL,
     motivo        TEXT,
+    uid           TEXT,                   -- UID de la manilla ("01:02:03:04"); NULL si
+                                          -- la sesion la abrio el boton o un comando
+    idtag         TEXT,                   -- nombre de la manilla que informo el nodo
+    saldo_restante_usd REAL,              -- saldo de la manilla despues de cobrar
+    ocpp_transaction_id INTEGER,          -- transactionId que dio la CSMS (OCPP 1.6J);
+                                          -- NULL si OCPP estaba apagado o sin conexion
+    pago_id       TEXT,                   -- id del cobro que hizo la billetera de la Pico
+                                          -- ("a1b2c3d4"); sirve para no cobrar dos veces
+                                          -- y para confirmarle el cobro a la Pico
     UNIQUE (dispositivo, sesion, ts_fin)
 );
+-- Bases creadas antes del RFID no tienen uid/idtag/saldo_restante_usd: el
+-- backend (backend/storage.py, migrar()) las agrega con ALTER TABLE al arrancar
+-- si faltan. SQLite no tiene "ADD COLUMN IF NOT EXISTS", por eso se hace en Python.
+
+-- Manillas RFID y su saldo prepago SIMULADO.
+--   uid        UID normalizado en mayusculas con ":" ("01:02:03:04"; 7 bytes
+--              para etiquetas NFC: "04:11:22:33:44:55:66")
+--   nombre     nombre visible en el panel ("Manilla azul")
+--   saldo_usd  saldo en dolares; se descuenta al terminar cada sesion y nunca
+--              baja de 0. Con saldo 0 la siguiente sesion se rechaza.
+--   activo     1 = puede cargar; 0 = bloqueada (comando `rfid bloquear`)
+--   creado_en  segundos UNIX en que se dio de alta
+-- No se guarda ningun dato de tarjeta bancaria ni personal: solo el UID del
+-- chip y un nombre de fantasia.
+CREATE TABLE IF NOT EXISTS idtags (
+    uid           TEXT PRIMARY KEY,
+    nombre        TEXT NOT NULL,
+    saldo_usd     REAL NOT NULL DEFAULT 0,
+    activo        INTEGER NOT NULL DEFAULT 1,
+    creado_en     REAL NOT NULL
+);
+
+-- Manillas de demostracion: son las tarjetas que trae el MFRC522 de Wokwi.
+-- INSERT OR IGNORE: si la manilla ya existe NO se toca (no se pisa un saldo
+-- recargado ni se desbloquea una manilla). Nunca se borran datos.
+INSERT OR IGNORE INTO idtags (uid, nombre, saldo_usd, activo, creado_en) VALUES
+    ('01:02:03:04', 'Manilla azul',     10.00, 1, CAST(strftime('%s','now') AS REAL)),
+    ('11:22:33:44', 'Manilla verde',     5.00, 1, CAST(strftime('%s','now') AS REAL)),
+    ('55:66:77:88', 'Manilla amarilla',  1.00, 1, CAST(strftime('%s','now') AS REAL)),
+    ('AA:BB:CC:DD', 'Manilla roja',      0.00, 0, CAST(strftime('%s','now') AS REAL));
+
+-- Bitacora de OCPP 1.6J: cada mensaje que el gateway manda o recibe de la CSMS.
+--   direccion  'tx' = el cargador lo mando, 'rx' = llego de la CSMS
+--   tipo       2 = CALL (pedido), 3 = CALLRESULT (respuesta), 4 = CALLERROR
+--   mensaje_id el id unico del mensaje OCPP; une cada pedido con su respuesta
+--   accion     BootNotification, StartTransaction, ... (en 3 y 4, la del pedido)
+--   payload    el JSON tal cual
+CREATE TABLE IF NOT EXISTS ocpp_mensajes (
+    id            INTEGER PRIMARY KEY AUTOINCREMENT,
+    ts            REAL NOT NULL,
+    dispositivo   TEXT NOT NULL,
+    direccion     TEXT NOT NULL,
+    tipo          INTEGER NOT NULL,
+    mensaje_id    TEXT NOT NULL,
+    accion        TEXT,
+    payload       TEXT
+);
+CREATE INDEX IF NOT EXISTS ix_ocpp_ts ON ocpp_mensajes (ts);
 
 -- Vista de apoyo: ultima lectura de cada dispositivo
 CREATE VIEW IF NOT EXISTS v_ultima_lectura AS

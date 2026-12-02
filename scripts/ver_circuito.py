@@ -56,7 +56,7 @@ async def ajustar_vista(c, w, ancho_editor=8, alejar=0):
 async def main(salida):
     async with Chrome(puerto=9352) as c:
         w = Wokwi(c)
-        await c.ir(URL_NUEVO, 8)
+        await c.ir(URL_NUEVO, 20)   # el editor tarda en cargar
         await w.fijar_contenido("diagram.json", (FW / "diagram.json").read_text(encoding="utf-8"))
         await asyncio.sleep(3)
         print("separador:", await ajustar_vista(c, w))

@@ -37,6 +37,7 @@ class ThingSpeak:
         self.base = base
         self._sesion: aiohttp.ClientSession | None = None
         self._ultimo = 0.0
+        self._ultima_marca = None
         self.enviados = 0
         self.errores = 0
         self.ultimo_entry = None
@@ -69,20 +70,29 @@ class ThingSpeak:
     async def subir(self, t: dict) -> bool:
         if not self.activa or time.time() - self._ultimo < self.cfg.ts_interval_s:
             return False
-        datos = {"api_key": self.cfg.ts_write_key, **construir_campos(t)}
+        # Una lectura ya subida no se vuelve a mandar: si el nodo deja de
+        # publicar (sin internet, reiniciando), ThingSpeak la rechaza con "0".
+        marca = (t.get("seq"), t.get("ts_ms"))
+        if marca == self._ultima_marca:
+            return False
+        datos ={"api_key": self.cfg.ts_write_key, **construir_campos(t)}
         if t.get("iso"):
             datos["created_at"] = t["iso"]
         try:
             async with self._s().post(self.base + "/update.json", data=datos) as r:
                 cuerpo = await r.json(content_type=None)
+            # Pase lo que pase se espera el intervalo antes del proximo
+            # intento, para no chocar con el limite de 15 s de ThingSpeak.
+            self._ultimo = time.time()
             if r.status == 200 and cuerpo and cuerpo != 0:
-                self._ultimo = time.time()
+                self._ultima_marca = marca
                 self.enviados += 1
                 self.ultimo_entry = cuerpo.get("entry_id")
                 return True
             self.errores += 1
             self.ultimo_error = "HTTP %s %s" % (r.status, str(cuerpo)[:80])
         except Exception as exc:  # noqa: BLE001
+            self._ultimo = time.time()
             self.errores += 1
             self.ultimo_error = str(exc)
         log.warning("ThingSpeak: %s", self.ultimo_error)

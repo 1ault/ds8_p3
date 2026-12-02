@@ -1,0 +1,7 @@
+{
+  "include": ["firmware", "backend", "tests", "scripts"],
+  "exclude": [".venv", ".tmp", "data", "entregables", "**/__pycache__"],
+  "stubPath": "typings",
+  "extraPaths": [".", "firmware", "backend", "typings"],
+  "typeCheckingMode": "basic"
+}

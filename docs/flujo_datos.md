@@ -1,37 +1,64 @@
-# Flujo de datos
+# El viaje de los datos
 
-Este documento sigue un dato desde el sensor hasta el panel y el camino de
-vuelta de un comando hasta su confirmación.
+La mejor forma de entender un sistema IoT es seguir un dato. Aquí acompañamos
+dos viajes: el de una lectura que sale del sensor y termina en el panel, y el
+de una orden que sale del panel y termina moviendo un actuador. Al final
+vemos qué pasa con la nube y qué garantías da el sistema.
 
 ![Flujo de datos](img/flujo_datos.png)
 
----
+## De ida: del sensor al panel
 
-## 1. Subida: del sensor al panel
+Todo empieza cada segundo, cuando el temporizador de la Pico despierta al
+ciclo de control. Ese ciclo **lee los sensores**: la fotorresistencia y el
+potenciómetro en cada vuelta, el sensor ultrasónico midiendo el eco, y el
+DHT22 cada 2 segundos (es lento, así que se guarda su último valor entre
+lecturas). Todo eso está en `firmware/sensors.py`.
 
-| # | Paso | Dónde ocurre | Detalle |
-|---|---|---|---|
-| 1 | Lectura de sensores | `firmware/sensors.py` | DHT22 cada 2 s (caché), LDR y potenciómetro en cada ciclo de 1 s, HC-SR04 con `time_pulse_us` |
-| 2 | Cálculo de potencia | `firmware/microgrid.py` | balance solar/red/edificio y FSM |
-| 3 | Aplicación de actuadores | `firmware/app.py` | relé, servo, RGB, buzzer y LCD |
-| 4 | Telemetría | `firmware/mqtt_client.py` | `ds8/evcharge/ev01/telemetry`, QoS 0, cada 5 s |
-| 5 | Broker | HiveMQ | el backend está suscrito a `ds8/evcharge/+/#` |
-| 6 | Recepción | `backend/mqtt_bridge.py` | paho en su hilo → `call_soon_threadsafe` → cola asyncio |
-| 7 | Persistencia | `backend/storage.py` | `INSERT OR IGNORE` con `UNIQUE (dispositivo, seq, ts_nodo)` |
-| 8 | Notificación | `backend/main.py` | `Hub.emitir("telemetria", ...)` a las colas SSE |
-| 9 | Panel | `backend/static/index.html` | actualiza KPIs, gráfica y tabla de eventos |
+Con las lecturas en la mano, `firmware/microgrid.py` **hace las cuentas**:
+cuánto genera el sol, cuánto consume el edificio, cuánto queda para el auto y
+en qué estado debe estar el cargador. Luego el firmware **aplica la
+decisión** sobre los actuadores: cierra o abre el relé, mueve el servo,
+cambia el color del LED, hace sonar el buzzer si hace falta y actualiza el
+LCD.
 
-### Timestamp y orden
+Cada 5 segundos, el nodo **empaqueta** la telemetría (potencias,
+temperatura, estado, energía, número de secuencia y hora) y la publica en
+`ds8/evcharge/ev01/telemetry` con QoS 0. El mensaje llega al broker, y como
+el backend está suscrito a `ds8/evcharge/+/#`, lo recibe enseguida.
 
-El nodo no tiene RTC con batería: sincroniza por NTP o por la cabecera HTTP
-`Date`. Cada mensaje lleva `ts_ms` (entero UNIX), `iso` (UTC), `seq`
-(monótono persistido) y `synced`.
+¿Qué broker? Normalmente el **local**, el que trae el propio backend en tu
+computadora (puerto 8884). Si el backend está apagado, la Pico usa
+**HiveMQ**. El backend escucha los dos a la vez, y lo que llega por el local
+lo copia a HiveMQ con el mismo tópico, para que la nube también lo vea. Esa
+copia le vuelve al backend por su suscripción a HiveMQ, y él la reconoce y
+la descarta. Es el modo híbrido, explicado en
+[`arquitectura.md`](arquitectura.md#modo-híbrido-local-y-nube-a-la-vez).
 
-El backend guarda `ts_nodo` (marca del nodo) y `ts_recepcion` (marca del
-servidor). La deduplicación usa `(dispositivo, seq, ts_nodo)`, así que un
-reenvío de la cola offline no duplica la lectura.
+En el backend, `paho-mqtt` recibe el mensaje en su propio hilo y
+`mqtt_bridge.py` lo pasa con cuidado al bucle de `asyncio`. Ahí
+`storage.py` lo **guarda en SQLite** con un `INSERT OR IGNORE`: si el mismo
+mensaje llegara dos veces, la segunda se ignora. Por último, el backend
+**avisa al panel** por SSE, y el navegador actualiza los indicadores, la
+gráfica y la tabla de eventos sin recargar la página.
 
-### Si se cae el enlace
+### La hora y el orden
+
+Como la Pico no tiene reloj con batería, al arrancar pregunta la hora por
+NTP o, si no puede, la toma de la cabecera `Date` de una petición HTTP. Cada
+mensaje sale con la hora en milisegundos (`ts_ms`, un entero), la misma hora
+en texto (`iso`), un contador que nunca retrocede (`seq`) y una marca que dice
+si el reloj estaba sincronizado (`synced`).
+
+El backend guarda dos horas por cada lectura: la que trae el nodo
+(`ts_nodo`) y la de cuando llegó al servidor (`ts_recepcion`). Para no
+duplicar nada usa la combinación de dispositivo, secuencia y hora del nodo.
+
+### Cuando se cae la conexión
+
+Si en el momento de publicar no hay conexión con el broker, o la
+publicación falla, el mensaje no se pierde: va a parar a
+`pendientes.jsonl`, una cola en la flash de la Pico.
 
 ```
 nodo publica ──► ¿MQTT conectado? ──no──► pendientes.jsonl
@@ -43,49 +70,84 @@ nodo publica ──► ¿MQTT conectado? ──no──► pendientes.jsonl
                     backend/SQLite
 ```
 
-Al reconectar:
+Mientras el nodo está desconectado, el broker publica por él su *Last Will*:
+el estado pasa a `offline` y el panel lo muestra. El nodo reintenta el Wi-Fi
+y el MQTT esperando cada vez más (de 2 hasta 60 segundos). Cuando vuelve,
+publica `online`, se suscribe otra vez a los comandos y vacía la cola en
+orden. Si algún mensaje de la cola ya había llegado antes, el backend lo
+descarta gracias a la clave única.
 
-1. El broker publica el **Last Will** retenido: `status = offline`.
-2. El nodo reintenta WiFi/MQTT con backoff (2 s → 60 s).
-3. Al volver, publica `status = online`, se suscribe a `cmd` y vacía
-   `pendientes.jsonl` en orden.
-4. El backend descarta duplicados por la clave única.
+Durante el corte, la Pico **sigue cobrando** las manillas con su propia copia
+de los saldos. Esa copia viaja en sentido contrario, del backend al nodo:
 
----
+```
+panel recarga / sesión cobrada ──► SQLite (idtags)
+        ▼
+  backend firma la lista ──► ds8/evcharge/ev01/idtags (QoS 1, retenida)
+        ▼
+  la Pico revisa firma y hora ──► /data/billetera.json
+        ▼
+  pasa una manilla ──► autoriza y cobra sin preguntar
+        ▼
+  session_end con "pago" ──► backend cobra ──► lista nueva con "cobrados"
+```
 
-## 2. Bajada: del panel al actuador
+Como la lista queda retenida en el broker, la Pico la recibe apenas se
+conecta, aunque se haya publicado mientras estaba apagada. El detalle está
+en [`arquitectura.md`](arquitectura.md#cómo-se-cobra-sin-internet).
 
-| # | Paso | Dónde ocurre | Detalle |
-|---|---|---|---|
-| 1 | El operador pulsa **Iniciar carga** | panel | `POST /api/comando` con `{cmd, args}` |
-| 2 | Validación | `backend/commands.py` | lista blanca y validadores de argumentos |
-| 3 | Auditoría previa | `backend/storage.py` | fila en `comandos` con estado `ENVIADO` |
-| 4 | Publicación | `backend/mqtt_bridge.py` | `ds8/evcharge/ev01/cmd`, QoS 1 |
-| 5 | Recepción | `firmware/mqtt_client.py` | PUBACK al broker; callback al `App` |
-| 6 | Ejecución | `firmware/app.py` | `execute()` → `microgrid` → actuadores |
-| 7 | ACK | `firmware/app.py` | `ds8/evcharge/ev01/ack`, QoS 1, con `id`, `ok`, `result` |
-| 8 | Cierre | `backend/commands.py` | `OK`/`RECHAZADO`, latencia en ms |
-| 9 | Panel | SSE `ack` | refresca la tabla de comandos |
+## De vuelta: del panel al actuador
 
-Cada comando lleva un `id` de 12 caracteres hexadecimales generado en el
-backend. El nodo lo devuelve intacto; el `CommandService` mantiene
-`id → future` y resuelve la espera. Si no hay ACK en **8 s**, el comando queda
-`TIMEOUT` y el operador lo ve en la tabla.
+Ahora el camino contrario. El operador pulsa **Iniciar carga** en el panel, y
+el navegador manda un `POST /api/comando` con el comando y sus argumentos.
 
-### Comandos y validación
+Lo primero que hace el backend (`backend/commands.py`) es **revisar** que el
+comando esté en la lista de permitidos y que sus argumentos tengan sentido.
+Si pasa, lo **anota** en la tabla `comandos` con estado `ENVIADO` antes de
+mandarlo; así queda constancia aunque algo falle después. Luego lo **firma**
+con `CMD_KEY` (HMAC-SHA256), le pone el nodo destino y la hora, y lo publica
+en `ds8/evcharge/ev01/cmd` con QoS 1. Lo publica en **los dos brokers**, el
+local y HiveMQ, así le llega a la Pico esté conectada donde esté. La Pico
+está en uno solo a la vez, y si por algún motivo le llegara dos veces, el
+`id` repetido hace que no lo ejecute de nuevo.
 
-| Comando | Argumentos | Efecto |
+El nodo lo recibe y confirma la entrega al broker. Antes de obedecer,
+**revisa** la firma, que sea para él, que no tenga más de 5 minutos y que no
+lo haya ejecutado ya. Si algo falla, no lo ejecuta: publica el evento
+`cmd_rechazado` y contesta con `ok: false`. Si todo está bien, lo
+**ejecuta**: el
+comando pasa por la lógica de la microrred y termina en los actuadores. En
+cuanto termina, el nodo **responde** en `ds8/evcharge/ev01/ack` con el mismo
+`id`, si salió bien (`ok`) y el resultado.
+
+Cuando la respuesta llega, el backend **cierra el comando** como `OK` o
+`RECHAZADO` y guarda cuánto tardó. El panel recibe el aviso por SSE y
+refresca la tabla de comandos.
+
+Cada comando lleva un `id` de 12 caracteres hexadecimales que inventa el
+backend. El nodo lo devuelve tal cual, y así el backend sabe a qué orden
+corresponde cada respuesta. Si en **8 segundos** no llega nada, el comando
+queda como `TIMEOUT` y el operador lo ve en la tabla.
+
+### Qué comandos hay
+
+| Comando | Qué recibe | Qué hace |
 |---|---|---|
-| `start` / `stop` / `reset` / `estop` / `ping` | — | sesión, falla o latido |
-| `set_mode` | `mode=eco\|normal\|fast` | cambia el algoritmo de potencia |
-| `set_limit` | `kw=1..50` | límite de red |
-| `demand_response` | `limit_kw=0..50\|null` | límite temporal de la distribuidora |
-| `history` | `n=1..20` | pide lecturas/eventos al nodo |
-| `mute` | `on=true\|false` | silencia el buzzer |
+| `start`, `stop`, `reset`, `estop`, `ping` | nada | empezar o terminar la sesión, salir de una falla, parar de emergencia o comprobar que el nodo responde |
+| `set_mode` | `mode=eco`, `normal` o `fast` | cambia la forma de calcular la potencia |
+| `set_limit` | `kw` entre 1 y 50 | cambia el límite de la red |
+| `demand_response` | `limit_kw` entre 0 y 50, o `null` | pone (o quita) un tope temporal pedido por la distribuidora |
+| `history` | `n` entre 1 y 20 | pide al nodo sus últimas lecturas y eventos |
+| `mute` | `on=true` o `false` | silencia el buzzer |
 
----
+## La nube: ThingSpeak
 
-## 3. Nube: ThingSpeak
+Cada lectura que llega al backend puede subir también a ThingSpeak. Si no hay
+claves configuradas, el sistema trabaja en modo local y el panel muestra la
+nube como inactiva. Si las hay, el backend sube los 8 campos como mucho cada
+20 segundos (el plan gratuito no permite más). Cuando el envío sale bien,
+ThingSpeak devuelve un número de entrada; cuando falla, se cuenta el error y
+se anota el motivo.
 
 ```
 lectura ──► ¿claves? ──no──► modo local (nube inactiva)
@@ -100,7 +162,10 @@ lectura ──► ¿claves? ──no──► modo local (nube inactiva)
          errores++ y se registra el motivo
 ```
 
-En sentido contrario, cada 10 s:
+En el otro sentido, cada 10 segundos el backend le pregunta a TalkBack si hay
+una orden esperando. Si la hay (por ejemplo `set_mode:eco`), la convierte en
+un comando normal con origen `thingspeak` y sigue exactamente el mismo camino
+que una orden del panel: validación, MQTT, nodo, respuesta y SQLite.
 
 ```
 POST TalkBack /commands/execute.json
@@ -113,18 +178,18 @@ POST TalkBack /commands/execute.json
   MQTT cmd → nodo → ACK → SQLite
 ```
 
-Si ThingSpeak no responde, el backend sigue funcionando; el panel muestra
-`nube` con el estado y los errores. La nube nunca bloquea el bucle de MQTT.
+Si ThingSpeak no responde, no pasa nada grave: el backend sigue funcionando,
+el panel muestra el estado de la nube con sus errores, y el bucle de MQTT
+nunca se queda esperando a la nube.
 
----
+## Lo que el sistema garantiza
 
-## 4. Resumen de garantías
-
-| Garantía | Mecanismo |
+| Lo que garantiza | Cómo lo consigue |
 |---|---|
-| No duplicar lecturas | `UNIQUE (dispositivo, seq, ts_nodo)` + `INSERT OR IGNORE` |
-| No perder telemetría si cae MQTT | cola `pendientes.jsonl` + reenvío al reconectar |
-| Saber si un comando se ejecutó | ACK con `id` + timeout de 8 s |
-| Histórico consistente | `ts_nodo` del nodo + `ts_recepcion` del servidor |
-| Panel en vivo | SSE con colas acotadas (200 mensajes) |
-| Nodo sin reloj caro | NTP/HTTP + enteros de milisegundos |
+| No guardar dos veces la misma lectura | clave única por dispositivo, secuencia y hora, con `INSERT OR IGNORE` |
+| No perder telemetría si se cae MQTT | la cola `pendientes.jsonl` y el reenvío al reconectar |
+| Cobrar sin internet y no cobrar dos veces | la copia firmada de los saldos en la Pico y el número de pago (`pago_id`) en SQLite |
+| Saber si un comando se ejecutó de verdad | la respuesta con el mismo `id` y el límite de 8 segundos |
+| Un histórico en el que se pueda confiar | la hora del nodo y la del servidor, guardadas por separado |
+| Un panel en vivo sin recargar | SSE con colas de hasta 200 mensajes por cliente |
+| Hora correcta sin un reloj especial | NTP o HTTP, y milisegundos guardados como enteros |

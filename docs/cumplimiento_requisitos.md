@@ -1,118 +1,116 @@
-# Cumplimiento de los requisitos
+# Cómo cumple el proyecto lo que pide el enunciado
 
-Proyecto final de **Desarrollo de Software VIII** (UTP), escenario 5:
-*Microred Eléctrica e Infraestructura de Carga para Vehículos Eléctricos*.
+Este es el proyecto final de **Desarrollo de Software VIII** (UTP), escenario
+5: *Microred Eléctrica e Infraestructura de Carga para Vehículos Eléctricos*.
+Aquí recorremos el enunciado
+([`proyecto-final_DS8.pdf`](proyecto-final_DS8.pdf)) requisito por requisito
+y decimos, para cada uno, cómo lo resolvimos y dónde se puede comprobar.
 
-Referencia: enunciado del curso (`proyecto-final_DS8.pdf`, material local que
-no se versiona). Verificación actual: **23 pruebas en verde** y arranque del
-firmware en Wokwi con WiFi, LCD y telemetría.
+Hoy las **94 pruebas pasan** y el firmware arranca en Wokwi: se conecta al
+WiFi, enciende el LCD y manda telemetría.
 
----
+## Los requisitos técnicos
 
-## 1. Requisitos técnicos obligatorios
-
-| # | Requisito del PDF | Cómo se cumple | Evidencia | Estado |
+| # | Lo que pide | Cómo lo cumplimos | Dónde verlo | Estado |
 |---|---|---|---|---|
-| 1 | **Mínimo 3 sensores diferentes** | Cuatro: DHT22 (temperatura/humedad), LDR (luz), potenciómetro (demanda) y HC-SR04 (distancia) | `firmware/sensors.py`; pines en `firmware/config.py` | ✅ (4) |
-| 2 | **Mínimo 3 actuadores diferentes** | Cinco: relé, servo, LED RGB, buzzer y LCD I²C | `firmware/actuators.py`, `firmware/lcd_i2c.py`; pines en `config.py` | ✅ (5 en firmware; el relé falta en el diagrama actual, ver §4) |
-| 3 | **Código Python modular y orientado a eventos, documentado** | 11 módulos de firmware + 8 de backend, con docstrings y separación lógica/hardware | `firmware/`, `backend/`; [`arquitectura.md`](arquitectura.md) | ✅ |
-| 4 | **GPIO con librerías apropiadas** | `machine` (Pin, PWM, ADC, I2C, Timer, `time_pulse_us`), `dht`, `network` | `firmware/sensors.py`, `actuators.py`, `net.py`, `app.py` | ✅ |
-| 5 | **Lectura de sensores en tiempo real** | Timer de 1 Hz, DHT con caché de 2 s, HC-SR04 con timeout de 30 ms; cada lectura falla de forma aislada | `firmware/app.py::_task_control`; `sensors.py` | ✅ |
-| 6 | **Control de actuadores** | La FSM emite eventos y `App` aplica relé, servo, RGB, buzzer y LCD | `microgrid.py`, `app.py::_apply_actuators` | ✅ |
-| 7 | **Cliente MQTT en el dispositivo** (HiveMQ/Mosquitto/EMQX) | Cliente MQTT 3.1.1 propio: CONNECT con LWT, PUBLISH QoS 0/1, PUBACK, PINGREQ y backoff | `firmware/mqtt_client.py`; broker `broker.hivemq.com:1883` | ✅ |
-| 8 | **Base de datos con lecturas, eventos, comandos e históricos** | SQLite WAL con 5 tablas, 2 vistas, índices y 13 consultas | `sql/schema.sql`, `sql/consultas.sql`, `backend/storage.py`, `backend/cli.py` | ✅ |
-| 9 | **Plataforma en la nube** + dashboard + comandos nube → dispositivo | ThingSpeak: canal de 8 campos cada 20 s y TalkBack cada 10 s | `backend/cloud.py`; [`plataforma_nube.md`](plataforma_nube.md) | ✅ (requiere claves) |
-| 10 | **Programación modular y orientada a eventos** | ISR + `ThreadSafeFlag` + Timer + tareas asyncio; en el backend, cola paho → asyncio y SSE | `firmware/app.py`; `backend/main.py` | ✅ |
+| 1 | **Al menos 3 sensores distintos** | Usamos cuatro: el DHT22 (temperatura y humedad), la LDR (luz), el potenciómetro (consumo del edificio) y el HC-SR04 (distancia al auto) | `firmware/sensors.py`; los pines en `firmware/config.py` | ✅ 4 |
+| 2 | **Al menos 3 actuadores distintos** | Usamos cinco: el relé, el servo, el LED RGB, el buzzer y el LCD por I²C | `firmware/actuators.py` y `firmware/lcd_i2c.py` | ✅ 5 |
+| 3 | **Código Python modular, por eventos y documentado** | 19 módulos de firmware y 12 de backend, explicados con comentarios `#` y con la lógica separada del hardware | `firmware/`, `backend/` y [`arquitectura.md`](arquitectura.md) | ✅ |
+| 4 | **GPIO con las librerías adecuadas** | `machine` (Pin, PWM, ADC, I2C, Timer y `time_pulse_us`), `dht` y `network` | `firmware/sensors.py`, `actuators.py` y `net.py` | ✅ |
+| 5 | **Lectura de sensores en tiempo real** | Un Timer de 1 Hz; el DHT guarda su última lectura 2 s y el HC-SR04 deja de esperar a los 30 ms. Si un sensor falla, los demás siguen | `firmware/control.py` y `firmware/sensors.py` | ✅ |
+| 6 | **Control de actuadores** | La lógica decide el estado y el ciclo de control mueve el relé, el servo, el LED, el buzzer y el LCD | `firmware/microgrid.py` y `firmware/control.py` (`apply_actuators`) | ✅ |
+| 7 | **Cliente MQTT en el dispositivo** (HiveMQ, Mosquitto o EMQX) | Escribimos un cliente MQTT 3.1.1 propio: conexión con *Last Will*, publicación con QoS 0 y 1, confirmaciones, keepalive, reconexión con esperas crecientes y TLS con el certificado validado. Los comandos llegan firmados | `firmware/mqtt_client.py` y `firmware/commands.py`, contra `broker.hivemq.com:8883` | ✅ |
+| 8 | **Base de datos con lecturas, eventos, comandos e históricos** | SQLite en modo WAL con 7 tablas, 2 vistas, índices y 13 consultas listas | `sql/schema.sql`, `sql/consultas.sql`, `backend/storage.py` y `backend/cli.py` | ✅ |
+| 9 | **Nube con dashboard y comandos hacia el dispositivo** | ThingSpeak: un canal de 8 campos que se actualiza cada 20 s, y TalkBack revisado cada 10 s | `backend/cloud.py` y [`plataforma_nube.md`](plataforma_nube.md) | ✅ (con tus claves) |
+| 10 | **Programación modular y orientada a eventos** | En el nodo, interrupciones con `ThreadSafeFlag`, un Timer y tareas de asyncio; en el backend, una cola de paho hacia asyncio y SSE | `firmware/inputs.py`, `firmware/control.py` y `backend/main.py` | ✅ |
 
----
+## Cómo se evalúa
 
-## 2. Criterios de evaluación
-
-| Criterio | Peso | Evidencia |
+| Criterio | Peso | Qué lo demuestra |
 |---|---|---|
-| Funcionamiento completo del sistema | 30 % | cadena sensores → FSM → actuadores → MQTT → SQLite → panel → ThingSpeak; arranque verificado en Wokwi |
-| Calidad del código | 10 % | módulos de una responsabilidad, `config.py` sin números mágicos, lógica pura testeable, SQL parametrizado, 23 tests |
-| Integración de todos los componentes | 5 % | `docs/img/arquitectura.png`, `docs/img/flujo_datos.png`, `docs/img/modelo_datos.png`, MQTT real |
-| Documentación | 5 % | README, este paquete de `docs/`, informe de 44 páginas |
-| Sustentación | **50 %** | [`guia_demo.md`](guia_demo.md); faltan diapositivas/video (ver §4) |
+| Que el sistema funcione completo | 30 % | la cadena sensores → estados → actuadores → MQTT → SQLite → panel → ThingSpeak, y el arranque en Wokwi |
+| Calidad del código | 10 % | módulos con un solo trabajo, ningún número suelto fuera de `config.py`, lógica que se prueba sin hardware, SQL parametrizado y 94 pruebas |
+| Integración de todo | 5 % | los diagramas de arquitectura, flujo de datos y modelo de datos, y MQTT real |
+| Documentación | 5 % | el README, la carpeta `docs/` y el informe |
+| Sustentación | **50 %** | [`guia_demo.md`](guia_demo.md); faltan las diapositivas o el video |
 
----
-
-## 3. Entregables del PDF
+## Lo que hay que entregar
 
 | Entregable | Estado | Dónde |
 |---|---|---|
-| Código fuente en GitHub | ✅ | <https://github.com/1ault/ds8_p3> (rama `main`) |
-| Código fuente en Teams | ⏳ lo sube el estudiante | `entregables/` |
+| Código en GitHub | ✅ | <https://github.com/1ault/ds8_p3>, rama `main` |
+| Código en Teams | ⏳ lo subes tú | `entregables/` |
 | `README.md` | ✅ | [`README.md`](../README.md) |
-| `requirements.txt` con lo aportado | ✅ | [`requirements.txt`](../requirements.txt); aiohttp y paho-mqtt |
-| Scripts SQL | ✅ | [`sql/schema.sql`](../sql/schema.sql), [`sql/consultas.sql`](../sql/consultas.sql) |
-| Diagrama de arquitectura | ✅ | [`docs/img/arquitectura.png`](img/arquitectura.png) + [`arquitectura.md`](arquitectura.md) |
-| Diagrama de flujo de datos | ✅ | [`docs/img/flujo_datos.png`](img/flujo_datos.png) + [`flujo_datos.md`](flujo_datos.md) |
-| Diagrama del modelo de datos | ✅ | [`docs/img/modelo_datos.png`](img/modelo_datos.png) + [`base_datos.md`](base_datos.md) |
-| Diagrama de la FSM | ✅ | [`docs/img/fsm.png`](img/fsm.png) |
-| Capturas del circuito | ⚠️ desactualizadas | `docs/capturas/wokwi_*.png` son del layout full-board del 28/11 |
-| ZIP del proyecto Wokwi | ⚠️ desactualizado | `entregables/Wokwi_EV_SmartCharge_PicoW.zip` (28/11, full-board) |
-| Documentación de arquitectura IoT | ✅ | [`arquitectura.md`](arquitectura.md) |
-| Documentación de flujo de datos | ✅ | [`flujo_datos.md`](flujo_datos.md) |
-| Documentación de la plataforma Cloud | ✅ | [`plataforma_nube.md`](plataforma_nube.md) |
-| Informe técnico | ⚠️ | [`docs/latex/informe.pdf`](latex/informe.pdf): 44 páginas, pero describe el layout full-board con relé |
-| Sustentación oral | ⏳ | [`guia_demo.md`](guia_demo.md); faltan diapositivas y ensayo |
+| `requirements.txt` | ✅ | [`requirements.txt`](../requirements.txt): aiohttp y paho-mqtt |
+| Scripts SQL | ✅ | [`sql/schema.sql`](../sql/schema.sql) y [`sql/consultas.sql`](../sql/consultas.sql) |
+| Diagrama de arquitectura | ✅ | [`img/arquitectura.png`](img/arquitectura.png), explicado en [`arquitectura.md`](arquitectura.md) |
+| Diagrama de flujo de datos | ✅ | [`img/flujo_datos.png`](img/flujo_datos.png), explicado en [`flujo_datos.md`](flujo_datos.md) |
+| Diagrama del modelo de datos | ✅ | [`img/modelo_datos.png`](img/modelo_datos.png), explicado en [`base_datos.md`](base_datos.md) |
+| Diagrama de estados | ✅ | [`img/fsm.png`](img/fsm.png) |
+| Capturas del circuito | ⚠️ a medias | `wokwi_00_circuito_actual.png` es el circuito de hoy; `wokwi_01` a `wokwi_10` son del montaje anterior |
+| ZIP del proyecto Wokwi | ⚠️ viejo | el de `entregables/` es del 28/11; se vuelve a bajar al cerrar el firmware |
+| Documentación de la arquitectura IoT | ✅ | [`arquitectura.md`](arquitectura.md) |
+| Documentación del flujo de datos | ✅ | [`flujo_datos.md`](flujo_datos.md) |
+| Documentación de la nube | ✅ | [`plataforma_nube.md`](plataforma_nube.md) |
+| Informe técnico | ⚠️ | [`latex/informe.pdf`](latex/informe.pdf): falta poner al día la parte de firmware y recompilar |
+| Sustentación | ⏳ | [`guia_demo.md`](guia_demo.md); faltan las diapositivas y ensayar |
 
----
+## Lo que todavía falta, y cómo cerrarlo
 
-## 4. Brechas actuales y cómo cerrarlas
+### El circuito ya está
 
-### 4.1 Circuito
+El `diagram.json` tiene **dos breadboards pequeñas, 20 piezas y 62
+conexiones**. Incluye el relé `relay1`, que es el que maneja el firmware como
+contactor, y el lector RFID `rfid1` (un MFRC522). Es exactamente el mismo
+diagrama del proyecto
+[ds8_p3](https://wokwi.com/projects/481987577531457537). El lector ya
+funciona con el firmware y el saldo simulado; cómo encaja está en
+[`ocpp_rfid.md`](ocpp_rfid.md).
 
-El `diagram.json` actual es el **half-board de 19 partes y 55 conexiones, con
-`relay1`**. Arranca en Wokwi y el relé coincide con `Contactor(PIN_RELAY)`;
-`scripts/validar_circuito.py` marca 107 fallos de orden (rotaciones y solapes
-previos del half-board).
+### El informe, el ZIP y las capturas
 
-### 4.2 Informe, ZIP y capturas
+Estos tres se quedaron atrás y conviene regenerarlos juntos, al final:
 
-- `informe.pdf`: 28/11 19:51, layout full-board.
-- ZIP de Wokwi: 28/11 19:50, layout full-board.
-- `diagram.json`: half-board actual, con relé.
+- el `informe.pdf` y el ZIP de Wokwi son del 28/11;
+- el `diagram.json` y la captura `wokwi_00_circuito_actual.png` ya son del
+  circuito de hoy (01/12).
 
-**Cerrar:** regenerar capturas, ZIP e informe con el half-board actual y
-actualizar los links de Wokwi.
+Cuando el firmware quede cerrado, se suben los `.py` a ds8_p3 y se vuelven a
+generar las capturas `wokwi_01` a `wokwi_10`, el ZIP y el informe.
 
-### 4.4 Sustentación (50 %)
+### La sustentación, que es la mitad de la nota
 
-Hay guion en [`guia_demo.md`](guia_demo.md), pero faltan:
+El guion está en [`guia_demo.md`](guia_demo.md). Lo que falta:
 
-- diapositivas (10–12);
-- video o ensayo cronometrado;
-- capturas propias de ThingSpeak y TalkBack;
-- plan B si falla Wokwi-GUEST o el broker.
+- las diapositivas (unas 10 a 12);
+- un video o al menos un ensayo con cronómetro;
+- tus propias capturas de ThingSpeak y TalkBack;
+- tener claro qué hacer si falla `Wokwi-GUEST` o el broker.
 
-### 4.5 Otras mejoras
+### Mejoras que quedarían bien
 
-- Persistir `set_mode`, `set_limit` y `demand_response` en flash.
-- Rotar las claves de ThingSpeak si estuvieron expuestas.
-- Añadir CI (`pytest`) y pruebas de integración.
-- Autenticación del panel si se expone fuera de `127.0.0.1`.
+- Regenerar las claves de ThingSpeak si alguna vez quedaron expuestas.
+- Correr las pruebas automáticamente en cada cambio (CI) y sumar pruebas de
+  integración.
+- Agregar TLS al cliente MQTT del firmware (ver [`seguridad.md`](seguridad.md)).
 
----
-
-## 5. Verificación reproducible
+## Para comprobarlo tú mismo
 
 ```powershell
-# pruebas de lógica, MQTT y SQLite
 .venv\Scripts\python -m pytest -q
-# esperado: 23 passed
-
-# base de datos (si el backend ya corrió)
 .venv\Scripts\python -m backend.cli lecturas --n 5
 .venv\Scripts\python -m backend.cli estadisticas --horas 24
-
-# circuito (hoy falla por el relé; corregir antes de usarlo como evidencia)
-.venv\Scripts\python scripts\validar_circuito.py
 ```
 
-En Wokwi debe verse:
+Las pruebas deberían dar `94 passed`, y las dos consultas devuelven datos si
+el backend ya estuvo corriendo con el nodo.
+
+Un detalle: existe `scripts\validar_circuito.py`, pero se escribió para el
+montaje anterior y no reconoce el diagrama de hoy. El circuito se revisa
+abriéndolo en Wokwi o con `scripts\ver_circuito.py` (ver
+[`circuito.md`](circuito.md)).
+
+En el monitor serie de Wokwi deberías ver algo así:
 
 ```
 [ev] WiFi conectado: 10.10.0.x
@@ -122,14 +120,15 @@ En Wokwi debe verse:
 [ev] tele seq=3 CONNECTED pv=4.87 load=3.42 ... T=31.0 dist=35.5
 ```
 
----
+## Palabras que se repiten
 
-## 6. Terminología
-
-- **Sesión**: intervalo entre `start` y `stop` (o retirada del vehículo).
-- **Presupuesto**: potencia máxima que el cargador puede tomar sin superar el
-  límite de red.
-- **Derate**: reducción al 50 % por temperatura ≥ 40 °C.
-- **Falla**: estado `FAULT` por E-STOP o temperatura ≥ 55 °C; requiere reset.
-- **Cola offline**: mensajes guardados en flash cuando no hay MQTT.
-- **ACK**: confirmación del nodo con el `id` del comando y su resultado.
+- **Sesión:** el tiempo entre un `start` y un `stop`, o hasta que se va el
+  auto.
+- **Presupuesto:** la potencia máxima que el cargador puede tomar sin pasarse
+  del límite de la red.
+- **Derate:** bajar la potencia a la mitad cuando la temperatura llega a
+  40 °C.
+- **Falla:** el estado `FAULT`, por E-STOP o por llegar a 55 °C; para salir
+  hace falta un reset.
+- **Cola offline:** los mensajes que la Pico guarda mientras no hay MQTT.
+- **ACK:** la confirmación del nodo con el `id` del comando y su resultado.

@@ -7,7 +7,7 @@ Esta carpeta ya está preparada para la extensión **Wokwi Simulator** de VS Cod
 | `wokwi.toml` | le dice a la extensión qué firmware cargar y el puerto serie 4000 |
 | `diagram.json` | el circuito (dos breadboards, 16 módulos, Pico W) |
 | `RPI_PICO_W-20260406-v1.28.0.uf2` | MicroPython ya compilado (no se versiona; descárgalo) |
-| los 11 `.py` | el programa del nodo, los mismos que edita el repositorio |
+| los 17 `.py` | el programa del nodo, los mismos que edita el repositorio |
 
 > **No crees una copia aparte del firmware.** Si editas una copia, se
 > desincroniza del repositorio. Esta carpeta es la única fuente.
@@ -33,7 +33,7 @@ Esta carpeta ya está preparada para la extensión **Wokwi Simulator** de VS Cod
 3. **Deja la pestaña de Wokwi visible**: si se oculta, la simulación se pausa
    y el puerto serie deja de responder.
 4. Ejecuta `subir_a_wokwi.bat` (doble clic o `Terminal → Run Task`). Sube los
-   11 módulos por `mpremote` y reinicia la Pico.
+   17 módulos por `mpremote` y reinicia la Pico.
 
 El filesystem del simulador **no es persistente**: cada vez que arrancas la
 simulación hay que volver a ejecutar el `.bat`. Por eso existe.

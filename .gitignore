@@ -2,14 +2,19 @@
 .env
 .env.*
 !.env.example
+# la clave de firma de comandos de la Pico (ver secretos.example.py)
+firmware/secretos.py
 
 # --- entregas para Teams (ZIP de Wokwi, .env): no van a GitHub ---
 # Solo se versiona el README que explica qué hay en la carpeta.
 entregables/*
 !entregables/README.md
+entregables.zip
 
-# --- material del curso y binarios descargables ---
-proyecto-final_DS8.pdf
+# --- binarios descargables ---
+# El enunciado del curso vive versionado en docs/proyecto-final_DS8.pdf.
+# Si aparece una copia suelta en la raiz, se ignora.
+/proyecto-final_DS8.pdf
 firmware/*.uf2
 
 # --- entorno local de Python ---
@@ -29,6 +34,9 @@ cdp-wokwi-*/
 data/*.db
 data/*.db-*
 
+# --- certificados del broker local (llaves privadas, se generan solos) ---
+data/certs/
+
 # --- artefactos intermedios de LaTeX (el informe.pdf final si se publica) ---
 *.aux
 *.out
@@ -45,3 +53,6 @@ data/*.db-*
 Thumbs.db
 Desktop.ini
 .DS_Store
+
+# Configuracion local del panel de vista previa de Claude Code
+.claude/

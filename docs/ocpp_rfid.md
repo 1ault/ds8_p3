@@ -1,158 +1,350 @@
-# OCPP + RFID de manillas: diseño y alcance
+# El lector RFID, el pago y OCPP
 
-Documento de diseño. **Todavía no está implementado.** La entrega actual sigue
-funcionando con MQTT propio; esto sería una rama/extra para la demo.
+Este documento cuenta cómo funcionan dos cosas del cargador: que el usuario
+se identifique acercando una tarjeta o una manilla, y que la carga se
+descuente de un saldo. También explica cómo el cargador habla **OCPP 1.6J**
+con un sistema central, sin que la Pico tenga que saber nada de OCPP.
 
----
-
-## 1. Qué se agrega al circuito y qué no
-
-| Elemento | ¿Va en `diagram.json`? | Dónde |
-|---|---|---|
-| Relé/contactor | ✅ sí | cerca del LED de salida EV, `IN→GP2`, `COM→3V3`, `NO→rEV` |
-| Lector RFID MFRC522 | ✅ sí | fuera de los breadboards, bus SPI1 |
-| OCPP | ❌ no | es software: cliente en el firmware y CSMS en el backend |
-
-El lector de Wokwi es [`board-mfrc522`](https://docs.wokwi.com/parts/board-mfrc522).
-Simula tarjetas MIFARE de 13,56 MHz con UID fijo; una manilla real usa el mismo
-tipo de chip. En el panel del lector se elige la tarjeta y se hace **Tap** o
-**Hold**.
-
-### Conexión propuesta (SPI1, deja libre SPI0)
-
-| MFRC522 | Pico W |
-|---|---|
-| `3.3V` | `3V3` |
-| `GND` | `GND` |
-| `RST` | `GP12` |
-| `SDA` (CS) | `GP9` |
-| `SCK` | `GP10` |
-| `MOSI` | `GP11` |
-| `MISO` | `GP8` |
-| `IRQ` | sin conectar |
-
-### Tarjetas/manillas de prueba
-
-| Preset | UID | Uso |
-|---|---|---|
-| Blue Card | `01:02:03:04` | manilla del usuario principal |
-| Green Card | `11:22:33:44` | segundo usuario |
-| Yellow Card | `55:66:77:88` | usuario con saldo bajo |
-| Red Card | `AA:BB:CC:DD` | manilla bloqueada |
-| NFC Tag | `04:11:22:33:44:55:66` | etiqueta NFC |
-
-El atributo `uid` solo cambia la Blue Card; las demás tienen UID fijo.
-
----
-
-## 2. ¿A qué página se conecta OCPP por WebSocket?
-
-**A ninguna página web.** Se conecta a una **CSMS** (Central System Management
-Server), que expone un endpoint WebSocket. Si la CSMS es nuestro backend:
+Lo primero: **el RFID y el saldo ya funcionan**. La manilla pasa por el
+firmware, viaja por MQTT como un evento más y el backend cobra en SQLite:
 
 ```text
-ws://127.0.0.1:8000/ocpp/ev01
+manilla -> MFRC522 -> firmware (rfid.py + control.py) -> evento MQTT -> backend -> SQLite
 ```
 
-El `ev01` es el `chargePointId`. El backend ya usa aiohttp en el puerto 8000;
-se le agrega la ruta WebSocket `/ocpp/{charge_point_id}`.
+El RFID no necesita OCPP para funcionar, y el "pago" es un saldo prepago
+simulado: se recarga con la CLI o el panel y se descuenta al terminar cada
+sesión. No se mueve dinero real. OCPP es una capa opcional que va encima:
+cuando está encendida, el backend le cuenta todo a una CSMS y es ella la que
+decide si una manilla puede cargar.
 
-### El problema de Wokwi web
+## Qué hay en el circuito
 
-Wokwi **web** corre en la nube y **no puede llegar a `127.0.0.1`**. Opciones:
-
-| Opción | URL | Cuándo |
+| Pieza | ¿Está en `diagram.json`? | Dónde |
 |---|---|---|
-| **Wokwi VS Code + backend local** | `ws://host.docker.internal:8000/ocpp/ev01` o `ws://<IP-LAN>:8000/ocpp/ev01` | recomendada para la demo |
-| **Túnel** (cloudflared/ngrok) | `wss://<subdominio>/ocpp/ev01` | Wokwi web; el firmware necesita TLS |
-| **Backend desplegado** | `wss://<host>/ocpp/ev01` | si se publica el backend |
-| **CSMS pública** | no hay una gratuita/estable para la clase | no recomendada |
+| El relé | ✅ sí | junto al LED de salida del auto; `IN` a GP2, `COM` al riel de 3V3 y `NO` hacia `rEV` |
+| El lector RFID MFRC522 | ✅ sí | debajo de la breadboard derecha, por SPI1 (GP8, GP10, GP11) con CS en GP13 y RST en GP9 |
+| OCPP | no es una pieza | es software del backend: `backend/ocpp_gateway.py` y `backend/ocpp_csms.py` |
 
-Si se usa `wss://`, el cliente WebSocket del firmware necesita TLS; eso sube
-RAM y complejidad. Para la demo local con VS Code no hace falta TLS.
+En Wokwi el lector es el
+[`board-mfrc522`](https://docs.wokwi.com/parts/board-mfrc522). Simula
+tarjetas MIFARE de 13,56 MHz con un UID fijo, que es el mismo tipo de chip
+que lleva una manilla real. Durante la simulación haces clic en el lector,
+eliges una tarjeta y pulsas **Tap** (la acerca medio segundo) o activas
+**Hold** (la deja apoyada).
 
----
+### Cómo está conectado
 
-## 3. Pago simulado con manilla
+| MFRC522 | Pico W | Para qué |
+|---|---|---|
+| `3.3V` | el riel de 3V3 de la breadboard derecha | alimentación (el MFRC522 no admite 5 V) |
+| `RST` | `GP9` | reinicio, activo en bajo |
+| `GND` | `GND.3` | tierra |
+| `MISO` | `GP8` | datos del lector a la Pico (SPI1 RX) |
+| `MOSI` | `GP11` | datos de la Pico al lector (SPI1 TX) |
+| `SCK` | `GP10` | reloj de SPI1 |
+| `SDA` (selección del chip) | `GP13` | la Pico lo baja en cada transferencia |
+| `IRQ` | sin conectar | el firmware pregunta cada 250 ms en vez de esperar una interrupción |
 
-No hay pasarela de pago ni se guardan datos de tarjeta. Se simula un **saldo
-prepago**:
+El lector va por **SPI1**, el bus SPI por hardware de la Pico, a 1 MHz. Ese
+bus solo acepta ciertos pines (SCK en GP10 o GP14, MOSI en GP11 o GP15, MISO
+en GP8 o GP12), y por eso MISO sale de GP8 aunque su cable cruce los de GP9
+y la tierra. En una primera versión probamos un bloque seguido de GP9 a GP13
+con SPI por software para que los cables no se cruzaran, pero ahí MISO y SCK
+caían en pines que SPI1 no acepta; preferimos el bus por hardware.
+
+### Las tarjetas de prueba
+
+Wokwi trae varias tarjetas listas. Les dimos un papel a cada una:
+
+| Tarjeta | UID | En SQLite (`idtags`) | Qué hace la Pico |
+|---|---|---|---|
+| Blue Card | `01:02:03:04` | Manilla azul, 10,00 USD | carga |
+| Green Card | `11:22:33:44` | Manilla verde, 5,00 USD | carga |
+| Yellow Card | `55:66:77:88` | Manilla amarilla, 1,00 USD (poco saldo) | carga hasta que se acaba el saldo |
+| Red Card | `AA:BB:CC:DD` | Manilla roja, bloqueada | rechaza (`bloqueada`) |
+| NFC Tag | `04:11:22:33:44:55:66` | no existe | rechaza (`desconocido`) |
+| Key Fob | `C0:FF:EE:99` | no existe | rechaza (`desconocido`) |
+
+La tabla vive en el backend, pero la Pico tiene una copia: el backend se la
+manda firmada por el tópico `idtags` cada vez que algo cambia.
+
+Solo la Blue Card deja cambiar su UID (con el atributo `uid`); las demás
+siempre tienen el mismo. El driver lee UID de 4 bytes y de 7 bytes (la
+etiqueta NFC).
+
+## Cómo funciona una carga pagada con manilla
+
+1. El auto llega y el cargador pasa a `CONNECTED`.
+2. El usuario acerca su manilla. `firmware/rfid.py` lee el UID y lo deja
+   siempre en el mismo formato: `01:02:03:04`.
+3. `RfidService` (en `firmware/control.py`) le pregunta a la billetera de
+   la Pico (`firmware/billetera.py`), que tiene la copia de los saldos:
+   - si la manilla no está, está bloqueada o no le queda saldo, publica
+     `rfid_denegado` con el motivo, suena un beep grave y no pasa nada más;
+   - si puede cargar, abre la sesión, publica el evento `rfid` con el UID,
+     el nombre y el saldo, y suena un beep de confirmación. En el segundo
+     siguiente el cargador pasa a `CHARGING`.
+4. Mientras carga, si lo gastado llega al saldo, la Pico corta la sesión
+   sola con el motivo `saldo agotado`. El backend, además, revisa la manilla
+   en `idtags` al recibir el evento `rfid`, como segundo control: si no la
+   aceptaría, registra `rfid_rechazado` y manda `stop`. Con OCPP encendido,
+   este paso lo hace la CSMS con `Authorize` (más abajo está el detalle).
+5. Al terminar la sesión (botón, comando, auto que se va, saldo agotado o
+   falla), la Pico anota el cobro como pendiente y el `session_end` sale con
+   `uid`, `idtag`, el número de pago (`pago`) y el saldo que le queda. El
+   backend guarda la sesión en `sesiones_carga`, descuenta el costo del
+   saldo y publica la lista nueva, con ese pago marcado como cobrado.
+6. El panel muestra las manillas, su saldo y la última transacción.
+
+Algunas decisiones que conviene conocer:
+
+- **El nodo decide con su copia de los saldos.** Así autoriza y cobra
+  aunque no haya internet; el detalle está en
+  [`arquitectura.md`](arquitectura.md#cómo-se-cobra-sin-internet). Si la
+  Pico nunca recibió la lista, no acepta ninguna manilla.
+- **Una presentación es una sola sesión.** Si el mismo UID se sigue viendo
+  durante 3 segundos (`RFID_DEBOUNCE_MS`), se toma como la misma
+  presentación. Volver a pasarla con la sesión abierta no abre otra ni la
+  cierra: la sesión se termina con el botón SESIÓN, el comando `stop` o
+  retirando el auto.
+- **Se cobra una sola vez.** El cobro va en la misma transacción que guarda
+  el `session_end`, y ese evento es único en la base. Si el nodo lo reenvía
+  desde su cola offline, choca con el `UNIQUE` y no se vuelve a cobrar. Y si
+  llega con otro `seq` (por ejemplo, tras reiniciar el simulador), el número
+  de pago (`pago_id`) ya está guardado y tampoco se cobra.
+- **El saldo nunca queda negativo.** Si la sesión cuesta más de lo que
+  queda, el saldo baja a 0 y la siguiente sesión se rechaza hasta recargar.
+- **Las sesiones abiertas con el botón o por comando no se cobran.** Salen
+  sin `uid` y nadie paga.
+
+### Las tablas
 
 ```text
-idtags(uid, nombre, saldo, activo)
-transacciones(id, uid, inicio, fin, kwh, costo, estado)
+idtags(uid, nombre, saldo_usd, activo, creado_en)
+sesiones_carga(..., uid, idtag, saldo_restante_usd, pago_id)
 ```
 
-Flujo:
+`idtags` trae las cuatro manillas de demostración. Se cargan con
+`INSERT OR IGNORE`, así que reiniciar el backend no pisa un saldo recargado.
+A una base creada antes del RFID, el backend le agrega las columnas
+nuevas de `sesiones_carga` (`uid`, `idtag`, `saldo_restante_usd` y `pago_id`) al arrancar (revisa `PRAGMA table_info` y solo
+hace `ALTER TABLE` si faltan). No se borra nada.
 
-1. La manilla se acerca al MFRC522; el firmware lee el UID.
-2. Envía `Authorize` con `idTag = UID`.
-3. La CSMS consulta `idtags`:
-   - saldo > 0 y activo → `Accepted`;
-   - sin saldo o bloqueada → `Blocked`.
-4. Si acepta, `StartTransaction`; la FSM pasa a `CHARGING`.
-5. Cada 5 s, `MeterValues` con la energía.
-6. Al terminar, `StopTransaction`; costo = kWh × tarifa; se descuenta del saldo.
-7. El panel muestra saldo y última transacción.
+### Recargar, bloquear y consultar
 
-Recarga simulated para la demo:
+Desde la terminal:
 
 ```powershell
-.venv\Scripts\python -m backend.cli recargar 01:02:03:04 10
+.venv\Scripts\python -m backend.cli rfid listar
+.venv\Scripts\python -m backend.cli rfid recargar 01:02:03:04 10
+.venv\Scripts\python -m backend.cli rfid bloquear AA:BB:CC:DD
+.venv\Scripts\python -m backend.cli rfid desbloquear AA:BB:CC:DD
+.venv\Scripts\python -m backend.cli sesiones
+.venv\Scripts\python -m backend.cli pagos
+.venv\Scripts\python -m backend.cli pagos 01:02:03:04
 ```
 
-Eso **no cobra dinero real**; solo demuestra la transacción completa.
+`pagos` es el historial de pagos: cada carga pagada con manilla, con la
+fecha, la energía, lo cobrado y el saldo que quedó, más el total que pagó
+cada manilla. Con un UID muestra solo los de esa manilla. Los montos van
+con 3 decimales, porque en la demo una carga cuesta centavos (0,029 USD).
 
----
+En el panel está la misma información en la sección **Historial de pagos**,
+con un selector para ver una sola manilla. Se actualiza sola cada vez que
+termina una sesión pagada.
 
-## 4. Módulos que tendría OCPP 1.6J
+Desde la API (la misma que usa el panel):
 
-| Módulo | Responsabilidad |
+| Ruta | Qué hace |
 |---|---|
-| `firmware/rfid.py` | driver MFRC522 por SPI; devuelve UID |
-| `firmware/ocpp_client.py` | WebSocket + JSON-RPC; boot, heartbeat, authorize, start, meter, stop |
-| `backend/ocpp_csms.py` | servidor WebSocket `/ocpp/{cp}`; registro de cargadores y transacciones |
-| `backend/ocpp_store.py` | tablas `idtags` y `transacciones`; saldo y costo |
-| `firmware/config.py` | `OCPP_URL`, `CHARGE_POINT_ID` |
-| `backend/config.py` | `OCPP_PATH`, tarifa, saldo inicial |
-| `firmware/app.py` | traduce la FSM a mensajes OCPP |
+| `GET /api/idtags` | las manillas con su saldo y la última transacción |
+| `GET /api/pagos` | el historial de pagos y el total por manilla; `?uid=01:02:03:04` filtra por manilla y `?n=` limita la cantidad |
+| `POST /api/idtags/recargar` | recarga, con un cuerpo como `{"uid": "01:02:03:04", "monto": 5}` |
 
-Mensajes mínimos:
+Nada de esto mueve dinero real; sirve para mostrar una transacción completa.
+
+## OCPP 1.6J
+
+OCPP es el protocolo con el que los cargadores de verdad hablan con su
+sistema central, la **CSMS** (*Charging Station Management System*). La CSMS
+es la que da de alta los cargadores, autoriza las tarjetas, numera cada carga
+y puede pedir desde lejos que una carga empiece, termine o baje de potencia.
+
+### Dónde vive: en el backend, no en la Pico
+
+Había tres formas de hacerlo y elegimos la primera:
+
+| Opción | Qué pasa |
+|---|---|
+| **A. Gateway en el backend** (la elegida) | la Pico sigue hablando solo MQTT y el backend traduce a OCPP |
+| B. MQTT y OCPP a la vez en la Pico | WebSocket, JSON y TLS juntos no entran cómodos en la RAM de la Pico W |
+| C. Solo OCPP | se pierden el panel, SQLite y ThingSpeak, y habría que rehacer todo |
+
+La opción A tiene otra ventaja que pesa mucho en la demo: Wokwi en el
+navegador corre en la nube y **no puede llegar a `127.0.0.1`**. Con el
+gateway eso da igual, porque la Pico nunca le habla a la CSMS; solo habla con
+HiveMQ, como siempre.
 
 ```text
-BootNotification -> Heartbeat -> Authorize -> StartTransaction
-                 -> MeterValues -> StopTransaction
+Pico W --MQTT--> HiveMQ --MQTT--> backend (gateway OCPP) --WebSocket--> CSMS
 ```
 
-No se implementa OCPP 2.0.1 en esta fase: es más grande y no aporta a la demo.
+### La CSMS de demo
 
----
+Para mostrar OCPP sin depender de un servicio externo, el mismo backend trae
+una CSMS muy básica en `backend/ocpp_csms.py`. Escucha en:
 
-## 5. Orden de implementación
+```text
+ws://127.0.0.1:<WEB_PORT>/ocpp/ev01
+```
 
-1. **Diagrama variante** `diagram_ocpp_rfid.json`: relé + MFRC522, cables
-   ordenados y componentes fuera de los breadboards. No tocar el `diagram.json`
-   que ya funciona.
-2. **Backend**: tablas `idtags`/`transacciones`, seed de manillas, WebSocket
-   `/ocpp/ev01`, CLI de recarga.
-3. **Firmware**: `rfid.py`; leer UID y autorizar por OCPP.
-4. **Firmware**: `ocpp_client.py` con WebSocket y los 6 mensajes.
-5. **Panel**: saldo, transacción y estado OCPP.
-6. **Pruebas**: unitarias del CSMS y demo en Wokwi VS Code.
+`ev01` es el identificador del cargador (`OCPP_CP_ID`). El gateway se conecta
+a ella igual que se conectaría a una de verdad, así que cambiar a una CSMS
+real es solo cambiar la dirección en el `.env`.
 
-Estimación realista: **1–2 días** de trabajo; el cliente WebSocket del firmware
-es la parte más delicada.
+La CSMS de demo autoriza con la misma tabla `idtags`: una manilla con saldo
+es `Accepted`, una bloqueada o sin saldo es `Blocked` y una que no existe es
+`Invalid`. Las sesiones sin manilla (el botón o el panel) van con el idTag
+`LOCAL` y se aceptan sin cobrar, igual que antes.
 
----
+### Cómo se traduce cada cosa
 
-## 6. Decisión pendiente
+Lo que manda el cargador:
 
-Antes de escribir el cliente OCPP hay que elegir el endpoint:
+| Lo que llega por MQTT | Lo que sale por OCPP |
+|---|---|
+| el gateway se conecta | `BootNotification`, el estado del conector y un `Heartbeat` cada minuto |
+| evento `state` | `StatusNotification` (`AVAILABLE` → `Available`, `CONNECTED` → `Preparing`, `CHARGING` → `Charging`, `PAUSED` → `SuspendedEVSE`, `FAULT` → `Faulted`) |
+| evento `rfid` | `Authorize` y, si la CSMS acepta, `StartTransaction` |
+| evento `session_start` (botón) | `StartTransaction` con idTag `LOCAL` |
+| telemetría con una sesión que nadie anunció | `StartTransaction` (es un `start` del panel, la CLI o TalkBack) |
+| telemetría durante la carga | `MeterValues` cada 30 s: energía, potencia y temperatura |
+| evento `session_end` | `StopTransaction` |
 
-- **A. Wokwi VS Code + backend local** (`ws://host.docker.internal:8000/ocpp/ev01`):
-  recomendado para la entrega; sin TLS.
-- **B. Wokwi web + túnel/backend público** (`wss://...`): más realista para
-  enseñarlo desde el navegador, pero exige TLS en el firmware.
+Lo que pide la CSMS:
 
-Sin esa decisión, el cliente no tiene a dónde conectarse. El resto del diseño
-ya está definido.
+| Pedido OCPP | Comando MQTT |
+|---|---|
+| `RemoteStartTransaction` | `start` |
+| `RemoteStopTransaction` | `stop` |
+| `SetChargingProfile` | `demand_response:<kW>` (si viene en amperios, se multiplica por 230 V) |
+| `ClearChargingProfile` | `demand_response:off` |
+
+La respuesta a la CSMS (`Accepted` o `Rejected`) sale del ACK de la Pico. El
+contador de energía de OCPP es el `total_kwh` que ya manda la Pico, pasado a
+Wh, así que no hace falta calcular nada aparte.
+
+### Las reglas que evitan líos
+
+- **Un solo dueño de los comandos.** El gateway nunca publica en MQTT por su
+  cuenta. Todo pasa por el mismo `CommandService` del panel, con origen
+  `ocpp`, y queda registrado en la tabla `comandos` como cualquier otra
+  orden.
+- **Un solo lugar decide sobre la manilla.** Con OCPP encendido, el backend
+  deja de revisar el saldo por su lado y manda la CSMS. Si no, podrían salir
+  dos `stop` por la misma manilla.
+- **Nada de dobles.** Un `RemoteStartTransaction` con una carga en curso se
+  rechaza, y un `RemoteStopTransaction` con un número de transacción que no
+  es el actual también.
+- **La Pico conserva el veto.** Si hay E-STOP, falla, demasiado calor o no
+  hay auto, la Pico rechaza el `start` en su ACK y la CSMS recibe `Rejected`.
+  Ninguna orden remota puede saltarse eso.
+- **Sin conexión no se pierde la carga.** Si la CSMS no responde, la manilla
+  se autoriza con la tabla `idtags`, y los `StartTransaction` y
+  `StopTransaction` esperan en una cola para salir en orden cuando vuelva la
+  conexión. Los `MeterValues` y los cambios de estado viejos no se guardan,
+  porque ya no le sirven a nadie.
+- **Reconexión.** Si se cae el WebSocket, el gateway reintenta a 1, 2, 4… y
+  hasta 60 segundos, y al volver repite el `BootNotification`.
+- **Cada mensaje tiene su propio id.** Es un `uuid4` nuevo cada vez, y hay
+  un solo pedido esperando respuesta a la vez, como pide OCPP 1.6.
+
+### Lo que se guarda
+
+```text
+sesiones_carga(..., ocpp_transaction_id)
+ocpp_mensajes(ts, dispositivo, direccion, tipo, mensaje_id, accion, payload)
+```
+
+`ocpp_transaction_id` es el número que dio la CSMS para esa sesión.
+`ocpp_mensajes` es la bitácora de todo lo que va y viene: `tx` es lo que
+mandó el cargador y `rx` lo que llegó de la CSMS. La columna nueva se agrega
+sola a una base vieja, con la misma migración del RFID.
+
+### Cómo se enciende
+
+En el `.env`:
+
+```text
+OCPP_ENABLED=1        # enciende el gateway
+OCPP_CSMS_DEMO=1      # el backend también hace de CSMS en /ocpp/<id>
+OCPP_URL=             # vacío = la CSMS de demo; si no, ws:// o wss:// de la CSMS real
+OCPP_CP_ID=ev01
+OCPP_TLS=0            # 1 = exige wss://
+OCPP_PASSWORD=        # clave Basic Auth del cargador (perfil de seguridad 1)
+```
+
+Con todo apagado (que es lo que trae `.env.example`), el backend funciona
+exactamente como antes.
+
+Para usar una CSMS real: `OCPP_URL=wss://csms.ejemplo.com/ocpp`,
+`OCPP_TLS=1`, la clave en `OCPP_PASSWORD` y `OCPP_CSMS_DEMO=0`. El gateway le
+agrega `/ev01` a la dirección.
+
+### Cómo mirarlo
+
+- El panel muestra, debajo de las manillas, si el gateway está conectado, el
+  estado del conector y la transacción abierta.
+- `GET /api/ocpp` devuelve lo mismo, más los últimos mensajes.
+- `python -m backend.cli ocpp` muestra la bitácora en la terminal, y
+  `python -m backend.cli sesiones` ya incluye `ocpp_transaction_id`.
+- Para hacer de CSMS a mano, la API `POST /api/ocpp/remoto` le pide algo al
+  cargador. Por ejemplo, para bajar la carga a 3,7 kW:
+
+```json
+{"accion": "SetChargingProfile",
+ "payload": {"connectorId": 1, "csChargingProfiles": {
+   "chargingProfileId": 1, "stackLevel": 0,
+   "chargingProfilePurpose": "TxDefaultProfile", "chargingProfileKind": "Absolute",
+   "chargingSchedule": {"chargingRateUnit": "W",
+     "chargingSchedulePeriod": [{"startPeriod": 0, "limit": 3700}]}}}}
+```
+
+Solo acepta los cuatro pedidos de la tabla de arriba.
+
+### Lo que no hace
+
+Es un OCPP 1.6J mínimo, pensado para la demo:
+
+- No implementa `Reset`, `ChangeAvailability`, `GetConfiguration`,
+  `TriggerMessage`, `UpdateFirmware` ni la lista local de tarjetas; a esos
+  pedidos responde `NotImplemented`.
+- De un perfil de carga solo usa el límite del primer periodo, no la agenda
+  completa.
+- El modo `fast` del firmware ignora `demand_response`, así que en ese modo
+  un `SetChargingProfile` no baja la potencia.
+- OCPP 2.0.1 queda fuera: es bastante más grande y no le suma nada a la
+  demo.
+- La CSMS de demo no es una CSMS de verdad: no factura, no guarda usuarios y
+  numera las transacciones a partir de la más alta que haya en la base.
+
+## Qué está hecho y qué no
+
+1. ✅ **El diagrama.** El relé y el MFRC522 por SPI1, en `diagram.json` y en
+   ds8_p3.
+2. ✅ **El backend.** La tabla `idtags` con sus manillas de ejemplo, la
+   migración de `sesiones_carga`, el cobro al terminar la sesión, la CLI
+   `rfid`, el historial `pagos` y las API `/api/idtags` y `/api/pagos`.
+3. ✅ **El firmware.** El driver `rfid.py`, `RfidService` en el ciclo de
+   control y la billetera (`billetera.py`), que autoriza y cobra sin
+   internet.
+4. ✅ **El panel.** Las manillas, su saldo, la última transacción, el estado
+   de OCPP y un formulario para recargar.
+5. ✅ **OCPP 1.6J.** El gateway, la CSMS de demo, la bitácora y el número de
+   transacción en cada sesión.
+6. ✅ **Las pruebas.** `tests/test_rfid.py` y `tests/test_ocpp.py` (ver
+   [`pruebas.md`](pruebas.md)).
+7. **Pendiente:** probar en vivo, con Wokwi, una carga con manilla de punta a
+   punta pasando por OCPP. Las pruebas automáticas ya cubren ese camino con
+   la CSMS de demo de verdad, pero falta verlo con la Pico.

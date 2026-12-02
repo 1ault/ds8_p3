@@ -19,7 +19,8 @@
 • registro local en flash\\
 \hphantom{•} (CSV + cola offline)\\
 • reloj NTP / HTTP (ms)\\
-• cliente MQTT 3.1.1 propio};
+• cliente MQTT 3.1.1 propio + TLS\\
+• billetera RFID firmada};
 
 \node[caja=cDev, minimum width=34mm, right=14mm of pico, yshift=26mm] (a1) {Relé (contactor)};
 \node[caja=cDev, minimum width=34mm, below=of a1] (a2) {Servo (bloqueo)};
@@ -35,21 +36,26 @@
 \end{scope}
 
 % ---------------- red / broker ----------------
-\node[caja=cNet, minimum width=60mm, below=24mm of pico] (wifi) {Wi-Fi \texttt{Wokwi-GUEST} \;$\rightarrow$\; Internet};
-\node[caja=cNet, minimum width=60mm, below=7mm of wifi] (broker) {\textbf{Broker MQTT HiveMQ}\\\scriptsize\texttt{broker.hivemq.com:1883} · \texttt{ds8/evcharge/ev01/\#}};
-\draw[flecha, <->] (pico.south) -- node[etq,right,pos=.7]{TCP/IP} (wifi);
-\draw[flecha, <->] (wifi) -- (broker);
+\node[caja=cNet, minimum width=60mm, below=24mm of pico] (wifi) {Wi-Fi \texttt{Wokwi-GUEST}};
+\node[caja=cSrv, minimum width=56mm, below=8mm of wifi, xshift=-32mm] (local) {\textbf{1º Broker MQTT local}\\\scriptsize dentro del backend · \texttt{host.wokwi.internal:8884}\\\scriptsize TLS con CA propia · funciona sin internet};
+\node[caja=cNet, minimum width=56mm, below=8mm of wifi, xshift=32mm] (broker) {\textbf{2º Broker MQTT HiveMQ}\\\scriptsize\texttt{broker.hivemq.com:8883} · TLS\\\scriptsize respaldo y copia en la nube};
+\draw[flecha, <->] (pico.south) -- node[etq,right,pos=.6]{MQTT + TLS} (wifi);
+\draw[flecha, <->] (wifi) -- node[etq,left]{primero} (local);
+\draw[flecha, <->, dashed] (wifi) -- node[etq,right]{si el local no responde} (broker);
 
 % ---------------- backend ----------------
-\node[caja=cSrv, minimum width=60mm, below=12mm of broker, align=left, font=\scriptsize] (back) {%
+\node[caja=cSrv, minimum width=60mm, below=40mm of wifi, align=left, font=\scriptsize] (back) {%
 \textbf{\small Backend Python (asyncio)}\\[2pt]
-• puente MQTT (paho) $\rightarrow$ cola asyncio\\
-• comandos con lista blanca, ACK y TIMEOUT\\
+• puentes MQTT (paho) a los dos brokers\\
+\hphantom{•} $\rightarrow$ una sola cola asyncio\\
+• copia a HiveMQ lo que llega por el local\\
+• comandos firmados, ACK y TIMEOUT\\
 • API REST + panel web en vivo (SSE)\\
-• CLI de históricos};
-\node[caja=cSrv, minimum width=34mm, left=12mm of back] (db) {\textbf{SQLite}\\\scriptsize lecturas · eventos\\\scriptsize comandos · sesiones};
-\node[caja=cUser, minimum width=34mm, below=10mm of back] (panel) {Panel web local\\\scriptsize \texttt{127.0.0.1:8000}};
-\draw[flecha, <->] (broker) -- node[etq,right]{telemetry · events · ack \;/\; cmd} (back);
+• CLI de históricos · gateway OCPP 1.6J};
+\node[caja=cSrv, minimum width=34mm, left=12mm of back] (db) {\textbf{SQLite}\\\scriptsize lecturas · eventos\\\scriptsize comandos · sesiones · pagos};
+\node[caja=cUser, minimum width=34mm, below=10mm of back] (panel) {Panel web local\\\scriptsize \texttt{127.0.0.1:8765}};
+\draw[flecha, <->] (local) -- node[etq,left]{telemetry · events · ack \;/\; cmd} (back);
+\draw[flecha, <->] (broker) -- node[etq,right]{copia \;/\; cmd} (back);
 \draw[flecha, <->] (back) -- node[etq,above]{SQL} (db);
 \draw[flecha, <->] (back) -- node[etq,right]{HTTP · SSE} (panel);
 

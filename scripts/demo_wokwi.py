@@ -12,10 +12,12 @@
 from __future__ import annotations
 
 import argparse
+import base64
 import asyncio
 import json
 import sys
 import time
+import urllib.error
 import urllib.parse
 import urllib.request
 from pathlib import Path
@@ -23,11 +25,50 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).parent))
 sys.path.insert(0, str(Path(__file__).parents[1]))
 from cdp import Chrome  # noqa: E402
-from backend.config import ruta_env  # noqa: E402
+from backend.config import cargar, ruta_env  # noqa: E402
 from ver_circuito import ajustar_vista  # noqa: E402
 from wokwi_sim import CAPT, TMP, Wokwi, log, preparar  # noqa: E402
 
-PANEL = "http://127.0.0.1:8000"
+PANEL = "http://127.0.0.1:%d" % cargar().web_port
+
+
+def basic_auth():
+    # Cabecera Basic con el usuario y la clave del panel (se leen del .env).
+    cfg = cargar()
+    par = ("%s:%s" % (cfg.panel_user, cfg.panel_password)).encode("utf-8")
+    return "Basic " + base64.b64encode(par).decode("ascii")
+
+
+class SinRedireccion(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, *args, **kwargs):
+        return None
+
+
+def cookie_de_sesion():
+    # Entra por /login como lo haria una persona y devuelve la cookie firmada.
+    cfg = cargar()
+    datos = urllib.parse.urlencode({"usuario": cfg.panel_user,
+                                    "clave": cfg.panel_password}).encode()
+    abridor = urllib.request.build_opener(SinRedireccion)
+    try:
+        abridor.open(PANEL + "/login", datos, timeout=10)
+    except urllib.error.HTTPError as e:
+        cabecera = e.headers.get("Set-Cookie", "")
+    else:
+        cabecera = ""
+    if "=" not in cabecera:
+        raise SystemExit("no pude entrar al panel: revisa PANEL_USER/PANEL_PASSWORD")
+    nombre, valor = cabecera.split(";", 1)[0].split("=", 1)
+    return nombre, valor
+
+
+async def entrar_al_panel(panel):
+    # Deja la cookie de sesion en el Chrome del panel antes de abrirlo.
+    nombre, valor = await asyncio.to_thread(cookie_de_sesion)
+    await panel.send("Network.enable")
+    await panel.send("Network.setCookie", name=nombre, value=valor,
+                     url=PANEL + "/", httpOnly=True)
+    log("sesion del panel lista")
 
 JS_RECTS = r"""(() => {const out={}; function walk(root){ for(const e of root.querySelectorAll('*')){
   const t=e.tagName.toLowerCase(); if(t.startsWith('wokwi-') && e.id){const r=e.getBoundingClientRect();
@@ -87,7 +128,8 @@ class Demo:
     async def comando(self, cmd, args=None):
         req = urllib.request.Request(PANEL + "/api/comando", method="POST",
                                      data=json.dumps({"cmd": cmd, "args": args or {}}).encode(),
-                                     headers={"Content-Type": "application/json"})
+                                     headers={"Content-Type": "application/json",
+                                              "Authorization": basic_auth()})
         res = await asyncio.to_thread(lambda: json.load(urllib.request.urlopen(req, timeout=20)))
         log("comando %s %s -> %s" % (cmd, args or "", res))
         return res
@@ -239,20 +281,27 @@ async def principal(capturar):
     CAPT.mkdir(parents=True, exist_ok=True)
     async with Chrome(puerto=9370) as sim, Chrome(puerto=9371, ancho=1600, alto=1000) as panel:
         w = Wokwi(sim)
-        await preparar(sim, w)
+        await entrar_al_panel(panel)
+        # Simulacion de prueba que no se guarda: lleva la clave real para que
+        # la Pico acepte los comandos firmados del backend.
+        await preparar(sim, w, con_clave=True)
         await ajustar_vista(sim, w)
         if capturar:
-            await sim.captura(CAPT / "wokwi_00_circuito_breadboard.png")
+            await sim.captura(CAPT / "wokwi_00_circuito_actual.png")
         d = Demo(sim, panel, capturar)
         for intento in range(1, 4):
             await w.play()
             await asyncio.sleep(3)
             await ajustar_vista(sim, w, alejar=3)   # deja libre la franja del monitor serie
-            if await d.esperar_serie("evento online", timeout=100):
+            # En Wokwi web la Pico tarda: Wi-Fi, reloj y MQTT con TLS pueden
+            # llevar varios minutos.
+            if await d.esperar_serie("evento online", timeout=300):
                 break
             # la red Wokwi-GUEST a veces no entrega IP: se reinicia la simulacion
             log("intento %d sin red: reiniciando la simulacion" % intento)
-            await sim.click(*await w.boton(aria="Stop the simulation"))
+            parar = await w.boton(aria="Stop the simulation")
+            if parar:
+                await sim.click(*parar)
             await asyncio.sleep(3)
         else:
             raise SystemExit("la Pico W no logro conectarse a la red en 3 intentos")

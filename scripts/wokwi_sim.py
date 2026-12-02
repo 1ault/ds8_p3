@@ -19,6 +19,7 @@ import argparse
 import asyncio
 import json
 import sys
+import tempfile
 import time
 from pathlib import Path
 
@@ -32,7 +33,25 @@ TMP = RAIZ / ".tmp"
 URL_NUEVO = "https://wokwi.com/projects/new/micropython-pi-pico-w"
 MODULOS = ["main.py", "config.py", "app.py", "microgrid.py", "sensors.py",
            "actuators.py", "lcd_i2c.py", "storage.py", "clock.py",
-           "mqtt_client.py", "net.py"]
+           "mqtt_client.py", "net.py", "commands.py", "control.py",
+           "inputs.py", "network_runner.py", "tasks.py", "utils.py",
+           "rfid.py", "billetera.py"]
+
+
+def secretos_para_web(con_clave):
+    # Arma un secretos.py aparte (en la carpeta temporal del sistema, fuera del
+    # repo) para subirlo a Wokwi web. MQTT_CA_LOCAL va vacio porque desde el
+    # navegador no se llega al broker local. Solo una simulacion de prueba que
+    # no se guarda lleva la clave real; el ZIP y el proyecto guardado llevan la
+    # de ejemplo para no publicarla.
+    real = FW / "secretos.py"
+    origen = real if con_clave and real.exists() else FW / "secretos.example.py"
+    lineas = [l for l in origen.read_text(encoding="utf-8").splitlines()
+              if not l.startswith("MQTT_CA_LOCAL")]
+    lineas.append('MQTT_CA_LOCAL = ""')
+    destino = Path(tempfile.mkdtemp(prefix="ds8-secretos-")) / "secretos.py"
+    destino.write_text("\n".join(lineas) + "\n", encoding="utf-8")
+    return destino
 
 
 def log(m):
@@ -53,12 +72,38 @@ class Wokwi:
             "b.innerText && b.innerText.trim().startsWith(%s)" % json.dumps(texto)
             if texto else "b.getAttribute('aria-label')===%s" % json.dumps(aria)))
 
+    async def abrir_menu_archivos(self):
+        # El boton de menu no tiene texto: es el boton pequeno sin texto que
+        # esta a la derecha de las pestanas de archivos.
+        pos = await self.c.js("""(() => {
+          const bs=[...document.querySelectorAll('button')].filter(b => {
+            const r=b.getBoundingClientRect();
+            return r.y>40 && r.y<80 && r.width<30 && r.height<30
+                   && !b.innerText.trim();
+          });
+          if(!bs.length) return null;
+          const b=bs[bs.length-1]; const r=b.getBoundingClientRect();
+          return [r.x+r.width/2, r.y+r.height/2];
+        })()""")
+        if not pos:
+            raise RuntimeError("no encontre el menu de archivos")
+        await self.c.click(*pos)
+        await asyncio.sleep(0.8)
+
     async def subir(self, rutas):
         # Usa el menu 'Upload file(s)...' interceptando el selector de archivos.
         await self.c.send("Page.setInterceptFileChooserDialog", enabled=True)
-        await self.c.click(211, 64)                    # flecha del menu de archivos
-        await asyncio.sleep(0.8)
-        pos = await self.boton(texto="Upload file")
+        pos = None
+        # Si la pagina aun esta cargando el menu no abre: se reintenta.
+        for _ in range(6):
+            try:
+                await self.abrir_menu_archivos()
+                pos = await self.boton(texto="Upload file")
+            except RuntimeError:
+                pos = None
+            if pos:
+                break
+            await asyncio.sleep(5)
         if not pos:
             raise RuntimeError("no aparecio 'Upload file(s)...'")
         espera = self.c.esperar_evento("Page.fileChooserOpened")
@@ -70,7 +115,8 @@ class Wokwi:
         await self.c.send("Page.setInterceptFileChooserDialog", enabled=False)
 
     async def archivos(self):
-        return await self.c.js("monaco.editor.getModels().map(m=>m.uri.toString()+':'+m.getValueLength())")
+        return await self.c.js("""typeof monaco === 'undefined' ? [] :
+            monaco.editor.getModels().map(m=>m.uri.toString()+':'+m.getValueLength())""")
 
     async def abrir_pestana(self, nombre):
         pos = await self.c.js("""(() => {const b=[...document.querySelectorAll('button')]
@@ -99,12 +145,22 @@ class Wokwi:
             return [...rows].map(r=>r.innerText).join('\\n');})()""") or ""
 
 
-async def preparar(c: Chrome, w: Wokwi):
-    await c.ir(URL_NUEVO, 8)
+async def preparar(c: Chrome, w: Wokwi, con_clave=False):
+    await c.ir(URL_NUEVO, 20)   # el editor tarda en cargar
     rutas = [FW / m for m in MODULOS if m != "main.py"]
+    rutas.append(secretos_para_web(con_clave))
     await w.subir(rutas)
-    log("archivos: %s" % await w.archivos())
+    # Al subir archivos queda activa la pestana diagram.json; hay que abrir
+    # main.py para que Wokwi inicialice el editor Monaco.
+    for _ in range(30):
+        await w.abrir_pestana("main.py")
+        await asyncio.sleep(1)
+        if await c.js("typeof monaco !== 'undefined'"):
+            break
+    else:
+        raise RuntimeError("el editor de Wokwi no termino de cargar")
     await w.fijar_contenido("main.py", (FW / "main.py").read_text(encoding="utf-8"))
+    log("archivos: %s" % await w.archivos())
     await w.fijar_contenido("diagram.json", (FW / "diagram.json").read_text(encoding="utf-8"))
     await asyncio.sleep(2)
 

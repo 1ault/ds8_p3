@@ -1,36 +1,41 @@
 # Entender el proyecto de punta a punta
 
-Guía para alguien que abre el repositorio por primera vez: qué hace el
-sistema, por dónde entra un dato, qué archivo tocar para cada cambio y qué
-preguntas puede hacer el jurado.
+Si es la primera vez que abres este repositorio, empieza por aquí. La idea es
+que en diez minutos sepas qué hace el sistema, por dónde viaja un dato, qué
+archivo tocar cuando quieras cambiar algo y qué preguntas suele hacer el
+jurado.
 
----
+## La idea en pocas palabras
 
-## 1. La idea en una frase
+Una **Pico W** hace de cargador para un auto eléctrico. Mide cuánto sol hay,
+cuánto consume el edificio, a qué temperatura está y si hay un auto
+estacionado. Con eso decide cuánta potencia puede darle al auto sin pasarse
+del límite de la red. Después mueve sus actuadores: el relé, el servo que
+traba el conector, el LED RGB, el buzzer y la pantalla LCD. Y todo lo que
+pasa lo cuenta por **MQTT** a un **backend en Python**, que lo guarda en
+**SQLite**, lo muestra en un **panel web** y lo sube a **ThingSpeak**.
 
-Una **Pico W** mide el sol, la demanda del edificio, la temperatura del
-cargador y si hay un vehículo; decide cuánta potencia puede entregar sin
-superar el límite de red; mueve un relé, un servo, un LED RGB, un buzzer y un
-LCD; y publica todo por **MQTT** a un **backend Python** que guarda en
-**SQLite**, muestra un **panel web** y sincroniza con **ThingSpeak**.
+## Quién hace qué
 
-## 2. Los tres actores
+Hay tres piezas, y cada una tiene un trabajo claro:
 
-| Actor | Qué hace | Dónde vive |
+| Pieza | Qué hace | Dónde está |
 |---|---|---|
-| Nodo | lee sensores, ejecuta la FSM, mueve actuadores, publica MQTT | `firmware/` (MicroPython) |
-| Broker | transporta telemetría, eventos, comandos y ACK | HiveMQ público |
-| Backend | persiste, valida comandos, sirve el panel y la nube | `backend/` (Python/asyncio) |
+| El nodo | lee los sensores, decide el estado, mueve los actuadores y publica | `firmware/` (MicroPython) |
+| El broker | lleva y trae los mensajes: telemetría, eventos, comandos y confirmaciones | HiveMQ público |
+| El backend | guarda todo, valida los comandos, sirve el panel y habla con la nube | `backend/` (Python con asyncio) |
 
-## 3. Recorrido de una lectura
+## El viaje de una lectura
+
+Así llega una lectura desde los sensores hasta tu pantalla:
 
 ```
-DHT22/LDR/POT/HC-SR04
+DHT22 / LDR / potenciómetro / HC-SR04
         │
         ▼
 sensors.py ──► microgrid.step() ──► actuators.py
         │                 │
-        │                 └── eventos de estado / falla / sesión
+        │                 └── eventos: cambio de estado, falla, sesión
         ▼
 app.py _stamp() ──► mqtt_client.py ──► HiveMQ
                                       │
@@ -39,93 +44,131 @@ app.py _stamp() ──► mqtt_client.py ──► HiveMQ
                                       │
                     ┌─────────────────┼─────────────────┐
                     ▼                 ▼                 ▼
-             storage.py         panel SSE         cloud.py
-             (SQLite)           (navegador)      (ThingSpeak)
+             storage.py          panel (SSE)        cloud.py
+             (SQLite)           (navegador)       (ThingSpeak)
 ```
 
-Cada lectura lleva `ts_ms` entero, `iso`, `seq` y `synced`; si no hay broker,
-se guarda en `pendientes.jsonl` y se reenvía al reconectar.
+Cada mensaje sale "sellado": lleva la hora en milisegundos (`ts_ms`), la
+misma hora en texto (`iso`), un número de secuencia (`seq`) y una marca de si
+el reloj estaba sincronizado (`synced`). Si en ese momento no hay broker, el
+mensaje se guarda en `pendientes.jsonl` dentro de la Pico y se reenvía cuando
+vuelve la conexión.
 
-## 4. Recorrido de un comando
+## El viaje de un comando
+
+En el otro sentido, una orden desde el panel hace este camino:
 
 ```
 panel / CLI / TalkBack
         │
         ▼
-commands.py (lista blanca + auditoría)
+backend/commands.py (lista de comandos permitidos + registro + firma HMAC)
         │
         ▼
 MQTT ds8/evcharge/ev01/cmd
         │
         ▼
-app.py execute() ──► microgrid / actuadores
+firmware/commands.py (revisa firma, destino, hora e id) ──► microrred / actuadores
         │
         ▼
-MQTT .../ack (id, ok, result)
+MQTT .../ack (id, ok, resultado)
         │
         ▼
-commands.py cierra el comando con latencia (o TIMEOUT a los 8 s)
+el backend cierra el comando con su latencia (o TIMEOUT a los 8 s)
 ```
 
-## 5. La FSM en cinco estados
+Lo importante es que ninguna orden se pierde en silencio: o vuelve su
+confirmación, o queda marcada como `TIMEOUT`.
+
+## Los cinco estados del cargador
+
+El cargador siempre está en uno de estos estados, y el relé solo se cierra en
+uno de ellos:
 
 | Estado | Cuándo | Relé |
 |---|---|---|
-| `AVAILABLE` | no hay vehículo | abierto |
-| `CONNECTED` | vehículo presente, sin sesión | abierto |
-| `CHARGING` | sesión activa y presupuesto ≥ 1,4 kW | cerrado |
-| `PAUSED` | sesión activa pero sin potencia suficiente | abierto |
-| `FAULT` | E-STOP o temperatura ≥ 55 °C | abierto; requiere reset |
+| `AVAILABLE` | no hay auto | abierto |
+| `CONNECTED` | hay auto, pero no hay sesión | abierto |
+| `CHARGING` | hay sesión y al menos 1,4 kW disponibles | cerrado |
+| `PAUSED` | hay sesión, pero no alcanza la potencia | abierto |
+| `FAULT` | se pulsó el E-STOP o la temperatura llegó a 55 °C | abierto, hasta que alguien haga reset |
 
-## 6. El algoritmo de potencia
+## Cómo decide cuánta potencia dar
+
+La cuenta es sencilla:
 
 ```
-normal/fast:  disponible = 9 kW (red) + solar − demanda
-eco:          disponible = solar − demanda
-              kw = min(disponible, 7,4 kW)
-              si hay demand_response y no es fast: min(kw, dr)
-              si temperatura ≥ 40 °C: min(kw, 3,7 kW)
+modo normal o fast:  disponible = 9 kW de red + solar − consumo del edificio
+modo eco:            disponible = solar − consumo del edificio
+
+potencia = lo disponible, pero nunca más de 7,4 kW
+si la distribuidora pidió un tope (y no es modo fast): tampoco más que ese tope
+si la temperatura pasa de 40 °C: tampoco más de 3,7 kW
 ```
 
-Por debajo de **1,4 kW** (6 A) no se carga: la FSM pasa a `PAUSED`.
+Si lo que queda es menos de **1,4 kW** (unos 6 A), no vale la pena cargar y
+el cargador pasa a `PAUSED`.
 
-## 7. Qué archivo tocar
+## Qué archivo tocar
 
-| Quiero cambiar… | Archivo |
+El firmware está repartido en varios módulos pequeños, cada uno con un
+trabajo. Esta tabla te dice dónde mirar según lo que quieras cambiar:
+
+| Quiero cambiar… | Dónde |
 |---|---|
 | un pin, un tiempo o un límite | `firmware/config.py` |
-| la lógica de potencia o la FSM | `firmware/microgrid.py` |
-| la lectura de un sensor | `firmware/sensors.py` |
-| un actuador | `firmware/actuators.py` |
-| el bucle de eventos | `firmware/app.py` |
-| un tópico o comando MQTT | `firmware/config.py`, `backend/commands.py` |
+| cómo se decide la potencia o los estados | `firmware/microgrid.py` |
+| cómo se lee un sensor | `firmware/sensors.py` |
+| cómo se mueve un actuador | `firmware/actuators.py` |
+| el ciclo de medir, decidir y actuar | `firmware/control.py` |
+| lo que hacen los botones | `firmware/inputs.py` |
+| WiFi, reloj, MQTT y cola offline | `firmware/network_runner.py`, `firmware/net.py`, `firmware/clock.py` |
+| un comando que recibe el nodo | `firmware/commands.py` y `backend/commands.py` |
+| la firma de comandos, el TLS y el watchdog | `firmware/utils.py`, `firmware/mqtt_client.py`, `firmware/app.py` (ver [`seguridad.md`](seguridad.md)) |
+| cómo se arma todo al arrancar | `firmware/app.py` |
 | una tabla o consulta SQL | `sql/schema.sql`, `sql/consultas.sql` |
 | la API o el panel | `backend/main.py`, `backend/static/index.html` |
-| la nube | `backend/cloud.py`, `.env` |
-| el circuito | `firmware/diagram.json` |
+| el login del panel | `backend/auth.py`, `backend/static/login.html` |
+| OCPP | `backend/ocpp_gateway.py`, `backend/ocpp_csms.py` (ver [`ocpp_rfid.md`](ocpp_rfid.md)) |
+| la nube | `backend/cloud.py` y el `.env` |
+| el circuito | `firmware/diagram.json` (ver [`circuito.md`](circuito.md)) |
 
-## 8. Lo que hay que saber para la sustentación
+## Para la sustentación
 
-- **¿Por qué un backend?** SQLite no cabe en la Pico; además valida comandos,
-  audita, reintenta y desacopla ThingSpeak.
-- **¿Cómo se confirma un comando?** QoS 1 + ACK con `id`; sin ACK en 8 s queda
-  `TIMEOUT`.
-- **¿Cómo se evita duplicar lecturas?** `UNIQUE (dispositivo, seq, ts_nodo)` +
-  `INSERT OR IGNORE`.
-- **¿Qué pasa sin WiFi?** Cola `pendientes.jsonl`, Last Will `offline` y
-  reenvío al reconectar.
-- **¿Qué pasa sin nube?** Todo funciona en local; el panel muestra la nube
-  inactiva.
-- **¿Por qué `const()` y sin docstrings?** Para no gastar RAM en la Pico; los
-  comentarios `#` no llegan al bytecode.
-- **¿Qué falta?** El relé en el diagrama actual, persistir ajustes, unificar
-  PDF/ZIP/capturas y la sustentación (ver [`checklist.md`](checklist.md)).
+Estas son las preguntas que más probablemente salgan, con una respuesta
+corta para cada una:
 
-## 9. Glosario
+- **¿Para qué un backend, si la Pico ya publica?** SQLite no cabe en la Pico.
+  Además, el backend valida y registra los comandos, reintenta lo que falla y
+  separa a ThingSpeak del resto, para que si la nube se cae no se caiga todo.
+- **¿Cómo sabes que un comando llegó?** Se manda con QoS 1 y el nodo responde
+  con un ACK que trae el mismo `id`. Si en 8 segundos no hay respuesta, queda
+  como `TIMEOUT`.
+- **¿Cómo evitas lecturas duplicadas?** La base tiene una restricción única
+  sobre dispositivo, secuencia y hora del nodo, y se inserta con
+  `INSERT OR IGNORE`. Reenviar la misma lectura no hace nada.
+- **¿Qué pasa si se cae el WiFi?** El nodo guarda los mensajes en
+  `pendientes.jsonl`, el broker avisa con el *Last Will* que quedó `offline`,
+  y al reconectar se reenvía lo pendiente.
+- **¿Y si se cae la nube?** Todo sigue funcionando en local; el panel
+  simplemente muestra la nube como inactiva.
+- **¿Por qué `const()` y nada de docstrings?** Para ahorrar RAM en la Pico.
+  Los comentarios con `#` no llegan al bytecode; los docstrings sí.
+- **¿Qué falta?** Regenerar el informe, las capturas y el ZIP de Wokwi con
+  la versión final (que ya incluye el RFID y el saldo), y preparar la
+  presentación. El detalle está en
+  [`checklist.md`](checklist.md).
 
-- **Presupuesto**: kW que puede tomar el cargador sin pasarse de red.
-- **Derate**: reducción al 50 % por temperatura.
-- **Sesión**: intervalo entre `start` y `stop` (o retirada del vehículo).
-- **Cola offline**: mensajes guardados en flash sin MQTT.
-- **ACK**: confirmación del nodo con el `id` y el resultado del comando.
-- **SSE**: eventos del servidor al navegador para el panel en vivo.
+## Palabras que vas a ver mucho
+
+- **Presupuesto:** los kW que el cargador puede tomar sin pasarse del límite
+  de la red.
+- **Derate:** bajar la potencia a la mitad cuando hace demasiado calor.
+- **Sesión:** el tiempo entre un `start` y un `stop`, o hasta que se va el
+  auto.
+- **Cola offline:** los mensajes que la Pico guarda en su memoria mientras no
+  hay MQTT.
+- **ACK:** la confirmación que manda el nodo con el `id` del comando y su
+  resultado.
+- **SSE:** el mecanismo con el que el servidor le va mandando datos al
+  navegador para que el panel se actualice solo.

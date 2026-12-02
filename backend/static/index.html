@@ -3,163 +3,392 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>EV SmartCharge · Panel de microrred</title>
+<title>EV SmartCharge · Panel</title>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
 <style>
-:root{--bg:#0f1419;--panel:#171e26;--line:#263241;--txt:#e6edf3;--mut:#8b98a7;
---pv:#f5b301;--load:#a371f7;--ev:#2f81f7;--grid:#3fb950;--bad:#f85149;--warn:#d29922}
-*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--txt);
-font:14px/1.45 "Segoe UI",system-ui,sans-serif}
-header{display:flex;align-items:center;gap:14px;padding:14px 22px;border-bottom:1px solid var(--line)}
-header h1{font-size:18px;margin:0;font-weight:600}header .sub{color:var(--mut);font-size:13px}
-.pill{padding:3px 10px;border-radius:99px;font-size:12px;font-weight:600;background:#263241}
-.ok{background:#1f3d2a;color:#56d364}.off{background:#3d1f22;color:#ff7b72}
-main{display:grid;grid-template-columns:repeat(12,1fr);gap:14px;padding:16px 22px}
-.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px 16px}
-.card h2{font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--mut);margin:0 0 10px}
-.kpis{grid-column:span 12;display:grid;grid-template-columns:repeat(6,1fr);gap:14px}
+:root{--bg:#0f1419;--panel:#171e26;--panel2:#1c2430;--line:#263241;--txt:#e6edf3;--mut:#8b98a7;
+--pv:#f5b301;--load:#a371f7;--ev:#2f81f7;--grid:#3fb950;--bad:#f85149;--warn:#d29922;--acc:#1f6feb}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--txt);font:14px/1.45 "Segoe UI",system-ui,sans-serif}
+header{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:12px 22px;border-bottom:1px solid var(--line);
+  position:sticky;top:0;background:rgba(15,20,25,.95);z-index:5}
+header h1{font-size:17px;margin:0;font-weight:600}header .sub{color:var(--mut);font-size:12px}
+.sp{flex:1}
+.pill{padding:3px 10px;border-radius:99px;font-size:12px;font-weight:600;background:#263241;color:var(--mut);white-space:nowrap}
+.ok{background:#1f3d2a;color:#56d364}.off{background:#3d1f22;color:#ff7b72}.wait{background:#3a2f12;color:#e3b341}
+main{display:grid;grid-template-columns:repeat(12,1fr);gap:14px;padding:16px 22px;max-width:1500px;margin:0 auto}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px 16px;min-width:0}
+.card h2{font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--mut);margin:0 0 10px;font-weight:600}
+.card h3{font-size:12px;color:var(--mut);margin:14px 0 8px;font-weight:600}
+.aviso{grid-column:span 12;padding:10px 14px;border-radius:10px;background:#3a2f12;border:1px solid #6b5313;color:#f2cc60}
+.c12{grid-column:span 12}.c8{grid-column:span 8}.c7{grid-column:span 7}.c5{grid-column:span 5}.c4{grid-column:span 4}
+.kpis{grid-column:span 12;display:grid;grid-template-columns:1.6fr repeat(6,1fr);gap:14px}
 .kpi .v{font-size:28px;font-weight:650;font-variant-numeric:tabular-nums}
-.kpi .u{font-size:14px;color:var(--mut);margin-left:3px}.kpi .l{color:var(--mut);font-size:12px}
-.state{font-size:22px;font-weight:700}
-.s-AVAILABLE{color:#56d364}.s-CONNECTED{color:#39c5cf}.s-CHARGING{color:#58a6ff}
-.s-PAUSED{color:var(--warn)}.s-FAULT{color:var(--bad)}
-.chart{grid-column:span 8;height:330px}.chart canvas{max-height:270px}
-.ctl{grid-column:span 4}.ev{grid-column:span 7}.cm{grid-column:span 5}
+.kpi .u{font-size:14px;color:var(--mut);margin-left:3px}.kpi .l{color:var(--mut);font-size:12px;margin-top:2px}
+.estado .state{font-size:26px;font-weight:700;letter-spacing:.02em}
+.s-AVAILABLE{color:#56d364}.s-CONNECTED{color:#39c5cf}.s-CHARGING{color:#58a6ff}.s-PAUSED{color:var(--warn)}.s-FAULT{color:var(--bad)}
+.chart{height:340px;display:flex;flex-direction:column}.chart .lienzo{position:relative;flex:1;min-height:0}
+.flow{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-top:10px}
+.flow div{background:var(--panel2);border-radius:8px;padding:6px 10px;font-size:12px;color:var(--mut)}
+.flow b{display:block;color:var(--txt);font-size:15px}
 button,select,input{background:#21262d;color:var(--txt);border:1px solid #30363d;border-radius:6px;
-padding:7px 11px;font:inherit;cursor:pointer}button:hover{border-color:#58a6ff}
-.row{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px;align-items:center}
-.danger{border-color:#da3633;color:#ff7b72}.primary{background:#1f6feb;border-color:#1f6feb}
-table{width:100%;border-collapse:collapse;font-size:12.5px}td,th{padding:5px 6px;text-align:left;
-border-bottom:1px solid var(--line)}th{color:var(--mut);font-weight:500}
+  padding:7px 11px;font:inherit;cursor:pointer}
+input{cursor:text}button:hover{border-color:#58a6ff}button:disabled{opacity:.5;cursor:wait}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:8px}
+.danger{border-color:#da3633;color:#ff7b72}.primary{background:var(--acc);border-color:var(--acc);color:#fff}
+.lbl{color:var(--mut);min-width:112px}
+.res{margin-top:10px;padding:8px 10px;border-radius:8px;background:var(--panel2);color:var(--mut);font-size:13px;min-height:36px;
+  overflow-wrap:anywhere;white-space:pre-line;max-height:160px;overflow:auto}
+table{width:100%;border-collapse:collapse;font-size:12.5px}
+td,th{padding:5px 6px;text-align:left;border-bottom:1px solid var(--line);vertical-align:top}
+th{color:var(--mut);font-weight:500;position:sticky;top:0;background:var(--panel)}
 .lv-critical{color:var(--bad);font-weight:600}.lv-warning{color:var(--warn)}
-.feed{max-height:260px;overflow:auto}.mut{color:var(--mut)}
-.flow{display:grid;grid-template-columns:1fr 1fr;gap:6px;font-size:13px}
-.flow div{display:flex;justify-content:space-between;border-bottom:1px dashed var(--line);padding:3px 0}
-@media(max-width:900px){.kpis{grid-template-columns:repeat(2,1fr)}.chart,.ctl,.ev,.cm{grid-column:span 12}}
+.feed{max-height:300px;overflow:auto}.mut{color:var(--mut)}.num{font-variant-numeric:tabular-nums}
+td.num,th.num{text-align:right;white-space:nowrap}
+.totales{display:flex;gap:8px;flex-wrap:wrap;margin:2px 0 10px}
+.totales div{background:var(--panel2);border-radius:8px;padding:6px 10px;font-size:12px;color:var(--mut)}
+.totales b{color:var(--txt);font-weight:600}
+.datos{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;font-size:13px}
+.datos span:nth-child(odd){color:var(--mut)}
+code{font-family:Consolas,monospace;font-size:12px}
+@media(max-width:1300px){.chart.c8{grid-column:span 7}.ctl.c4{grid-column:span 5}}
+@media(max-width:1300px){.kpis{grid-template-columns:repeat(4,1fr)}.kpis .estado{grid-column:span 1}}
+@media(max-width:1100px){.kpis{grid-template-columns:repeat(3,1fr)}.kpis .estado{grid-column:span 3}}
+@media(max-width:900px){.c8,.c7,.c5,.c4{grid-column:span 12}.flow{grid-template-columns:repeat(2,1fr)}
+  main,header{padding-left:16px;padding-right:16px}}
+@media(max-width:520px){.kpis{grid-template-columns:repeat(2,1fr)}.kpis .estado{grid-column:span 2}}
 </style>
 </head>
 <body>
 <header>
   <div>
-    <h1>EV SmartCharge · Microrred y punto de carga</h1>
-    <div class="sub">Raspberry Pi Pico W · MicroPython · MQTT · SQLite · ThingSpeak</div>
+    <h1>EV SmartCharge</h1>
+    <div class="sub">Microrred y punto de carga · Pico W · MQTT · SQLite · ThingSpeak · OCPP</div>
   </div>
-  <span style="flex:1"></span>
-  <span id="pNodo" class="pill">nodo ?</span>
-  <span id="pBroker" class="pill">broker ?</span>
-  <span id="pNube" class="pill">nube ?</span>
+  <span class="sp"></span>
+  <span id="pNodo" class="pill">nodo …</span>
+  <span id="pBroker" class="pill">broker …</span>
+  <span id="pNube" class="pill">ThingSpeak …</span>
+  <span id="pOcpp" class="pill">OCPP …</span>
+  <form method="post" action="/logout" style="margin:0"><button type="submit">Salir</button></form>
 </header>
+
 <main>
+  <div class="aviso" id="aviso" hidden></div>
+
   <section class="kpis">
-    <div class="card kpi"><h2>Estado cargador</h2><div id="kEstado" class="state">—</div>
-      <div class="l" id="kMotivo">&nbsp;</div></div>
+    <div class="card kpi estado"><h2>Cargador</h2><div id="kEstado" class="state">—</div>
+      <div class="l" id="kMotivo">&nbsp;</div><div class="l" id="kSes">sin sesión</div></div>
     <div class="card kpi"><h2>Solar</h2><span class="v" id="kPv" style="color:var(--pv)">—</span><span class="u">kW</span>
-      <div class="l">generacion fotovoltaica</div></div>
+      <div class="l">generación fotovoltaica</div></div>
     <div class="card kpi"><h2>Edificio</h2><span class="v" id="kLoad" style="color:var(--load)">—</span><span class="u">kW</span>
-      <div class="l">demanda base</div></div>
-    <div class="card kpi"><h2>Vehiculo</h2><span class="v" id="kEv" style="color:var(--ev)">—</span><span class="u">kW</span>
-      <div class="l" id="kSes">sin sesion</div></div>
+      <div class="l">consumo base</div></div>
+    <div class="card kpi"><h2>Vehículo</h2><span class="v" id="kEv" style="color:var(--ev)">—</span><span class="u">kW</span>
+      <div class="l" id="kDist">plaza —</div></div>
     <div class="card kpi"><h2>Red</h2><span class="v" id="kGrid" style="color:var(--grid)">—</span><span class="u">kW</span>
-      <div class="l" id="kLim">limite —</div></div>
-    <div class="card kpi"><h2>Cargador</h2><span class="v" id="kTemp">—</span><span class="u">°C</span>
-      <div class="l" id="kDist">vehiculo —</div></div>
+      <div class="l" id="kLim">límite —</div></div>
+    <div class="card kpi"><h2>Temperatura</h2><span class="v" id="kTemp">—</span><span class="u">°C</span>
+      <div class="l" id="kHum">humedad —</div></div>
+    <div class="card kpi"><h2>Tarifa</h2><span class="v" id="kTarifa">—</span><span class="u">USD/kWh</span>
+      <div class="l" id="kCosto">sin sesión</div></div>
   </section>
 
-  <section class="card chart">
-    <h2>Balance de potencia (ultima hora)</h2>
-    <canvas id="graf"></canvas>
-  </section>
-
-  <section class="card ctl">
-    <h2>Control remoto (MQTT → Pico W)</h2>
-    <div class="row"><button class="primary" onclick="cmd('start')">Iniciar carga</button>
-      <button onclick="cmd('stop')">Detener</button>
-      <button onclick="cmd('reset')">Reset falla</button>
-      <button class="danger" onclick="cmd('estop')">E-STOP remoto</button></div>
-    <div class="row">Modo
-      <select id="selModo"><option value="eco">eco (solo sol)</option><option value="normal" selected>normal</option>
-        <option value="fast">fast</option></select>
-      <button onclick="cmd('set_mode',{mode:selModo.value})">Aplicar</button></div>
-    <div class="row">Limite red <input id="inLim" type="number" value="9" step="0.5" style="width:80px"> kW
-      <button onclick="cmd('set_limit',{kw:+inLim.value})">Aplicar</button></div>
-    <div class="row">Respuesta a demanda <input id="inDr" type="number" value="3" step="0.5" style="width:70px"> kW
-      <button onclick="cmd('demand_response',{limit_kw:+inDr.value})">Activar</button>
-      <button onclick="cmd('demand_response',{limit_kw:null})">Quitar</button></div>
-    <div class="row"><button onclick="cmd('history',{n:5})">Historial local del nodo</button>
-      <button onclick="cmd('ping')">Ping</button></div>
-    <div id="res" class="mut">—</div>
-    <h2 style="margin-top:14px">Flujo de energia</h2>
+  <section class="card chart c8">
+    <h2>Balance de potencia · última hora</h2>
+    <div class="lienzo"><canvas id="graf"></canvas></div>
     <div class="flow" id="flow"></div>
   </section>
 
-  <section class="card ev">
+  <section class="card ctl c4">
+    <h2>Control del cargador</h2>
+    <h3 style="margin-top:0">Sesión</h3>
+    <div class="row"><button class="primary" data-cmd="start">Iniciar carga</button>
+      <button data-cmd="stop">Detener</button>
+      <button data-cmd="reset">Reset falla</button>
+      <button class="danger" data-cmd="estop">E-STOP</button></div>
+    <h3>Ajustes</h3>
+    <div class="row"><span class="lbl">Modo</span>
+      <select id="selModo"><option value="eco">eco (solo sol)</option><option value="normal" selected>normal</option>
+        <option value="fast">fast</option></select>
+      <button id="bModo">Aplicar</button></div>
+    <div class="row"><span class="lbl">Límite de la red</span>
+      <input id="inLim" type="number" value="9" step="0.5" min="1" max="50" style="width:76px"> kW
+      <button id="bLim">Aplicar</button></div>
+    <div class="row"><span class="lbl">Tope distribuidora</span>
+      <input id="inDr" type="number" value="3" step="0.5" min="0" max="50" style="width:76px"> kW
+      <button id="bDr">Activar</button><button id="bDrOff">Quitar</button></div>
+    <h3>Nodo</h3>
+    <div class="row"><button data-cmd="ping">Ping</button>
+      <button id="bHist">Historial local</button></div>
+    <div class="res" id="res">Los comandos viajan por MQTT y esperan la confirmación (ACK) de la Pico.</div>
+  </section>
+
+  <!-- Manillas RFID: saldo prepago SIMULADO (no hay pago real). Solo se muestra
+       UID, nombre, saldo y estado; no hay datos personales ni de tarjetas. -->
+  <section class="card c7">
+    <h2>Manillas RFID · saldo simulado</h2>
+    <div class="feed" style="max-height:none"><table><thead><tr><th>Manilla</th><th>UID</th><th>Saldo</th><th>Estado</th><th>Última sesión</th></tr></thead>
+      <tbody id="tRf"></tbody></table></div>
+    <div class="row" style="margin-top:12px"><span class="lbl">Recargar</span>
+      <select id="selRf"></select>
+      <input id="inRf" type="number" value="5" min="0.5" max="1000" step="0.5" style="width:80px"> USD
+      <button id="bRf">Recargar</button></div>
+    <div class="res" id="rfLista">Lista de saldos en la Pico: esperando datos…</div>
+    <div class="res" id="rfUlt">Todavía no hay transacciones pagadas con manilla.</div>
+  </section>
+
+  <!-- OCPP 1.6J: estado del gateway con la CSMS y los ultimos mensajes. -->
+  <section class="card c5">
+    <h2>OCPP 1.6J</h2>
+    <div class="datos" id="ocppDatos"><span>estado</span><span>apagado</span></div>
+    <h3>Últimos mensajes</h3>
+    <div class="feed" style="max-height:220px"><table><thead><tr><th>Hora</th><th></th><th>Acción</th><th>Detalle</th></tr></thead>
+      <tbody id="tOcpp"></tbody></table></div>
+  </section>
+
+  <!-- Historial de pagos: cada carga pagada con manilla, con su costo y el
+       saldo que quedo. Sale de sesiones_carga (GET /api/pagos). -->
+  <section class="card c12">
+    <h2>Historial de pagos</h2>
+    <div class="row"><span class="lbl">Manilla</span>
+      <select id="selPago"><option value="">Todas</option></select>
+      <span class="mut" id="pagoTot"></span></div>
+    <div class="totales" id="pagoRes"></div>
+    <div class="feed" style="max-height:320px"><table><thead><tr><th>Fecha y hora</th><th>Manilla</th><th>Sesión</th>
+      <th class="num">Energía</th><th class="num">Duración</th><th class="num">Cobrado</th><th class="num">Saldo después</th>
+      <th>Cómo terminó</th><th>N.º de pago</th></tr></thead>
+      <tbody id="tPago"></tbody></table></div>
+  </section>
+
+  <section class="card c7">
     <h2>Eventos en vivo</h2>
     <div class="feed"><table><thead><tr><th>Hora</th><th>Evento</th><th>Nivel</th><th>Detalle</th></tr></thead>
       <tbody id="tEv"></tbody></table></div>
   </section>
-  <section class="card cm">
-    <h2>Comandos (auditoria con ACK)</h2>
+
+  <section class="card c5">
+    <h2>Comandos · auditoría con ACK</h2>
     <div class="feed"><table><thead><tr><th>Comando</th><th>Origen</th><th>Estado</th><th>ms</th></tr></thead>
       <tbody id="tCm"></tbody></table></div>
   </section>
 </main>
+
 <script>
-const $=id=>document.getElementById(id), N=(v,d=2)=>v==null?'—':(+v).toFixed(d);
-const NOMBRE={AVAILABLE:'LIBRE',CONNECTED:'CONECTADO',CHARGING:'CARGANDO',PAUSED:'EN PAUSA',FAULT:'FALLA'};
-const MOTIVO={solar:'limitado por excedente solar',grid:'limitado por la red',max:'a potencia maxima',
-  dr:'limitado por respuesta a demanda',temp:'limitado por temperatura'};
-function hora(ts){return new Date(ts*1000).toLocaleTimeString()}
-function pinta(t){
-  if(!t) return; const st=t.state||t.estado;
-  $('kEstado').textContent=NOMBRE[st]||st; $('kEstado').className='state s-'+st;
-  $('kMotivo').textContent = st==='FAULT' ? (t.fault||'falla') : (MOTIVO[t.limit_reason]||'');
-  $('kPv').textContent=N(t.pv_kw??t.pv_kw); $('kLoad').textContent=N(t.load_kw??t.carga_kw);
-  $('kEv').textContent=N(t.charge_kw??t.ev_kw); $('kGrid').textContent=N(t.grid_kw??t.red_kw);
-  $('kTemp').textContent=N(t.temp_c,1);
-  const ses=t.session??t.sesion; $('kSes').textContent = ses? `sesion ${ses} · ${N(t.session_kwh??t.sesion_kwh,3)} kWh` : 'sin sesion';
-  $('kLim').textContent=`limite ${N(t.grid_limit_kw??t.limite_kw,1)} kW · modo ${t.mode??t.modo}` + ((t.overload??t.sobrecarga)?' · SOBRECARGA':'');
-  $('kDist').textContent=`plaza: ${N(t.dist_cm,0)} cm ${(t.vehicle??t.vehiculo)?'(vehiculo)':'(libre)'}`;
-  const pv=+(t.pv_kw||0), ld=+(t.load_kw??t.carga_kw??0), ev=+(t.charge_kw??t.ev_kw??0), gr=+(t.grid_kw??t.red_kw??0);
-  $('flow').innerHTML=`<div><span>Sol → consumo</span><b>${N(Math.min(pv,ld+ev))} kW</b></div>
-   <div><span>Red → consumo</span><b>${N(Math.max(gr,0))} kW</b></div>
-   <div><span>Excedente → red</span><b>${N(Math.max(-gr,0))} kW</b></div>
-   <div><span>Autoconsumo</span><b>${ld+ev>0?N(Math.min(pv,ld+ev)/(ld+ev)*100,0):'—'} %</b></div>`;
+const $=id=>document.getElementById(id);
+const N=(v,d=2)=>v==null||v===''||isNaN(+v)?'—':(+v).toFixed(d);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const NOMBRE={AVAILABLE:'LIBRE',CONNECTED:'AUTO CONECTADO',CHARGING:'CARGANDO',PAUSED:'EN PAUSA',FAULT:'FALLA'};
+const MOTIVO={solar:'limitado por el excedente solar',grid:'limitado por la red',max:'a potencia máxima',
+  dr:'limitado por la distribuidora',temp:'limitado por temperatura'};
+const hora=ts=>ts?new Date(ts*1000).toLocaleTimeString('es',{hour12:false}):'—';
+let ultimaTs=0;
+
+// Todas las llamadas pasan por aqui: si la sesion vencio, de vuelta al login.
+async function api(url,opts){
+  const r=await fetch(url,opts);
+  if(r.status===401){location.href='/login';throw new Error('sesion vencida')}
+  return r.json();
 }
+const post=(url,body)=>api(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+
+// ---------------------------------------------------------------- lecturas
+let tarifa=null, listaPub=0, listaPico=null, listaPend=null;
+// La Pico cobra con su propia copia de la lista de saldos (billetera). Aquí
+// se compara la versión que publicó el backend con la que dice tener la Pico.
+function pintaLista(){
+  if(!listaPub){$('rfLista').textContent='Lista de saldos en la Pico: el backend todavía no la publicó (¿falta CMD_KEY o el broker?).';return}
+  const pend=listaPend?` · ${listaPend} cobro(s) esperando confirmación del backend`:'';
+  if(listaPico==null){$('rfLista').textContent='Lista de saldos en la Pico: esperando la telemetría del nodo…';return}
+  $('rfLista').textContent=listaPico===listaPub
+    ?`Lista de saldos en la Pico: al día (publicada a las ${hora(listaPub/1000)})${pend}. Puede cobrar aunque se caiga internet.`
+    :listaPico?`Lista de saldos en la Pico: tiene la de las ${hora(listaPico/1000)}, falta aplicar la de las ${hora(listaPub/1000)}${pend}.`
+    :`Lista de saldos en la Pico: todavía no la recibió; hasta entonces no acepta manillas.`}
+function pintaBill(b){ if(!b) return; listaPub=b.publicada_ts||0; pintaLista() }
+function pinta(t){
+  if(!t) return;
+  const st=t.state||t.estado;
+  // Frescura con la hora de LLEGADA (reloj de esta PC), no con la del nodo:
+  // el reloj de la Pico puede ir atrasado (el simulador corre mas lento) y
+  // eso disparaba el aviso de "sin datos" aunque los datos estaban llegando.
+  ultimaTs=+(t.ts_recepcion||Date.now()/1000);
+  $('kEstado').textContent=NOMBRE[st]||st||'—'; $('kEstado').className='state s-'+st;
+  $('kMotivo').textContent=st==='FAULT'?('falla: '+(t.fault||'—')):(MOTIVO[t.limit_reason]||' ');
+  const ses=t.session??t.sesion;
+  $('kSes').textContent=ses?`sesión ${ses} · ${N(t.session_kwh??t.sesion_kwh,3)} kWh`:'sin sesión';
+  $('kPv').textContent=N(t.pv_kw); $('kLoad').textContent=N(t.load_kw??t.carga_kw);
+  $('kEv').textContent=N(t.charge_kw??t.ev_kw); $('kGrid').textContent=N(t.grid_kw??t.red_kw);
+  $('kTemp').textContent=N(t.temp_c,1); $('kHum').textContent=`humedad ${N(t.hum_pct,0)} %`;
+  if(t.wallet_ts!==undefined){listaPico=t.wallet_ts; listaPend=t.wallet_pend; pintaLista()}
+  // Tarifa: la manda la Pico en cada telemetria (la misma con la que cobra).
+  if(t.tariff!=null) tarifa=+t.tariff;
+  $('kTarifa').textContent=tarifa!=null?N(tarifa,2):'—';
+  const kwhSes=+(t.session_kwh??t.sesion_kwh??0), kwAhora=+(t.charge_kw??t.ev_kw??0);
+  $('kCosto').textContent=tarifa==null?'esperando a la Pico':ses
+    ?`sesión ${N(kwhSes*tarifa,3)} USD · ritmo ${N(kwAhora*tarifa,2)} USD/h`:'sin sesión';
+  const veh=t.vehicle??t.vehiculo;
+  $('kDist').textContent=`plaza ${veh?'ocupada':'libre'} · ${N(t.dist_cm,0)} cm`;
+  $('kLim').textContent=`límite ${N(t.grid_limit_kw??t.limite_kw,1)} kW · modo ${t.mode??t.modo??'—'}`+((t.overload??t.sobrecarga)?' · SOBRECARGA':'');
+  const pv=+(t.pv_kw||0), ld=+(t.load_kw??t.carga_kw??0), ev=+(t.charge_kw??t.ev_kw??0), gr=+(t.grid_kw??t.red_kw??0);
+  const total=ld+ev;
+  $('flow').innerHTML=`<div>Sol → consumo<b>${N(Math.min(pv,total))} kW</b></div>
+    <div>Red → consumo<b>${N(Math.max(gr,0))} kW</b></div>
+    <div>Excedente → red<b>${N(Math.max(-gr,0))} kW</b></div>
+    <div>Autoconsumo<b>${total>0?N(Math.min(pv,total)/total*100,0):'—'} %</b></div>`;
+  frescura();
+}
+// Si el nodo deja de mandar datos, los numeros de arriba son viejos: se avisa.
+function frescura(){
+  const edad=ultimaTs?Date.now()/1000-ultimaTs:Infinity;
+  const av=$('aviso');
+  if(edad<30){av.hidden=true;return}
+  av.hidden=false;
+  av.textContent=ultimaTs
+    ?`Sin datos nuevos del nodo desde las ${hora(ultimaTs)} (hace ${Math.round(edad/60)} min). Los valores de abajo son los últimos que llegaron. ¿Está corriendo la simulación en Wokwi?`
+    :'Todavía no llegó ninguna lectura del nodo. Inicia la simulación en Wokwi para ver datos.';
+}
+
 const graf=new Chart($('graf'),{type:'line',data:{labels:[],datasets:[
   {label:'Solar',borderColor:'#f5b301',data:[]},{label:'Edificio',borderColor:'#a371f7',data:[]},
-  {label:'Vehiculo',borderColor:'#2f81f7',data:[]},{label:'Red',borderColor:'#3fb950',data:[]}]},
+  {label:'Vehículo',borderColor:'#2f81f7',data:[]},{label:'Red',borderColor:'#3fb950',data:[]}]},
   options:{animation:false,responsive:true,maintainAspectRatio:false,interaction:{mode:'index',intersect:false},
    elements:{point:{radius:0},line:{borderWidth:2,tension:.25}},
    scales:{x:{ticks:{color:'#8b98a7',maxTicksLimit:8},grid:{color:'#263241'}},
      y:{title:{display:true,text:'kW',color:'#8b98a7'},ticks:{color:'#8b98a7'},grid:{color:'#263241'}}},
-   plugins:{legend:{labels:{color:'#e6edf3'}}}}});
+   plugins:{legend:{labels:{color:'#e6edf3',boxWidth:12}}}}});
 function agrega(ts,pv,ld,ev,gr){const d=graf.data; d.labels.push(hora(ts));
-  [pv,ld,ev,gr].forEach((v,i)=>d.datasets[i].data.push(v)); if(d.labels.length>720){d.labels.shift();d.datasets.forEach(s=>s.data.shift())}
+  [pv,ld,ev,gr].forEach((v,i)=>d.datasets[i].data.push(v));
+  if(d.labels.length>720){d.labels.shift();d.datasets.forEach(s=>s.data.shift())}
   graf.update('none')}
-function filaEv(e){const tr=document.createElement('tr'); const d=typeof e.datos==='string'?e.datos:JSON.stringify(e.data||{});
-  tr.innerHTML=`<td>${(e.ts_iso||e.iso||'').slice(11,19)}</td><td>${e.tipo||e.type}</td><td class="lv-${e.nivel||e.level}">${e.nivel||e.level}</td><td class="mut">${d.slice(0,90)}</td>`;
+
+// ---------------------------------------------------------------- eventos y comandos
+function filaEv(e){
+  const tr=document.createElement('tr');
+  const d=typeof e.datos==='string'?e.datos:JSON.stringify(e.data||{});
+  const nivel=e.nivel||e.level||'info';
+  const t=(e.ts_iso||e.iso||'').slice(11,19)||hora(e.ts_recepcion||e.ts);
+  tr.innerHTML=`<td class="num">${esc(t)}</td><td>${esc(e.tipo||e.type)}</td><td class="lv-${esc(nivel)}">${esc(nivel)}</td><td class="mut">${esc(d.slice(0,110))}</td>`;
   return tr}
-async function cargaCm(){const c=await (await fetch('/api/comandos')).json();
-  $('tCm').innerHTML=c.map(x=>`<tr><td>${x.comando} <span class="mut">${x.argumentos!=='{}'?x.argumentos:''}</span></td><td>${x.origen}</td>
-  <td class="${x.estado==='OK'?'':'lv-warning'}">${x.estado}</td><td>${x.latencia_ms??''}</td></tr>`).join('')}
-async function cmd(c,args={}){ $('res').textContent='enviando '+c+'…';
-  const r=await (await fetch('/api/comando',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({cmd:c,args})})).json();
-  $('res').textContent=`${c}: ${r.estado}${r.latencia_ms!=null?' en '+r.latencia_ms+' ms':''} — ${typeof r.resultado==='object'?JSON.stringify(r.resultado):(r.resultado||r.error||'')}`;
-  cargaCm()}
-function pills(s){ $('pBroker').textContent='broker '+(s.broker.conectado?'conectado':'caido'); $('pBroker').className='pill '+(s.broker.conectado?'ok':'off');
-  const on=s.nodo&&s.nodo.online; $('pNodo').textContent='nodo ev01 '+(on?'en linea':'?'); $('pNodo').className='pill '+(on?'ok':'');
-  $('pNube').textContent='ThingSpeak '+(s.nube.activa?`${s.nube.enviados} envios`:'off')+(s.nube.talkback?' · TalkBack':''); $('pNube').className='pill '+(s.nube.activa?'ok':'off')}
+function nuevoEv(e){const tb=$('tEv'); tb.prepend(filaEv(e)); while(tb.rows.length>150) tb.deleteRow(-1)}
+async function cargaCm(){const c=await api('/api/comandos');
+  $('tCm').innerHTML=c.map(x=>`<tr><td>${esc(x.comando)} <span class="mut">${x.argumentos!=='{}'?esc(x.argumentos):''}</span></td>
+  <td>${esc(x.origen)}</td><td class="${x.estado==='OK'?'':'lv-warning'}">${esc(x.estado)}</td><td class="num">${x.latencia_ms??''}</td></tr>`).join('')}
+async function cmd(c,args={},boton){
+  if(boton) boton.disabled=true;
+  $('res').textContent=`enviando ${c}… (espera el ACK hasta 8 s)`;
+  try{
+    const r=await post('/api/comando',{cmd:c,args});
+    const extra=typeof r.resultado==='object'&&r.resultado
+      ?Object.entries(r.resultado).map(([k,v])=>`${k}: ${v===null?'—':v}`).join(' · ')
+      :(r.resultado||r.error||'');
+    $('res').textContent=`${c}: ${r.estado}${r.latencia_ms!=null?' en '+r.latencia_ms+' ms':''}${extra?' · '+extra:''}`+
+      (r.estado==='TIMEOUT'?' · la Pico no respondió: ¿está corriendo Wokwi?':'');
+  }finally{ if(boton) boton.disabled=false; cargaCm() }
+}
+document.querySelectorAll('[data-cmd]').forEach(b=>b.onclick=()=>cmd(b.dataset.cmd,{},b));
+$('bModo').onclick=e=>cmd('set_mode',{mode:$('selModo').value},e.target);
+$('bLim').onclick=e=>cmd('set_limit',{kw:+$('inLim').value},e.target);
+$('bDr').onclick=e=>cmd('demand_response',{limit_kw:+$('inDr').value},e.target);
+$('bDrOff').onclick=e=>cmd('demand_response',{limit_kw:null},e.target);
+$('bHist').onclick=e=>cmd('history',{n:5},e.target);
+
+// ---------------------------------------------------------------- manillas
+function pintaRf(lista){
+  $('tRf').innerHTML=lista.map(x=>{
+    const est=!x.activo?'<span class="lv-critical">bloqueada</span>':(x.saldo_usd<=0?'<span class="lv-warning">sin saldo</span>':'activa');
+    const ult=x.ultima_sesion?`sesión ${esc(x.ultima_sesion)} · ${N(x.ultima_kwh,3)} kWh · ${N(x.ultimo_costo,3)} USD`:'—';
+    return `<tr><td>${esc(x.nombre)}</td><td><code>${esc(x.uid)}</code></td><td class="num">${N(x.saldo_usd,3)} USD</td><td>${est}</td><td class="mut">${ult}</td></tr>`}).join('');
+  const sel=$('selRf'), previo=sel.value;
+  sel.innerHTML=lista.map(x=>`<option value="${esc(x.uid)}">${esc(x.nombre)}</option>`).join('');
+  if(previo) sel.value=previo}
+function pintaUlt(t){
+  $('rfUlt').textContent=t?`Última transacción: ${t.idtag||t.uid} · sesión ${t.sesion} · ${N(t.energia_kwh,3)} kWh · ${N(t.costo_usd,3)} USD · saldo restante ${N(t.saldo_restante_usd,3)} USD`+
+    (t.ocpp_transaction_id!=null?` · transacción OCPP ${t.ocpp_transaction_id}`:''):'Todavía no hay transacciones pagadas con manilla.'}
+async function cargaRf(){const r=await api('/api/idtags'); pintaRf(r.idtags); pintaUlt(r.ultima_transaccion)}
+
+// ---------------------------------------------------------------- historial de pagos
+// Los montos van con 3 decimales: en la demo una carga cuesta centavos
+// (0,029 USD) y con 2 decimales no cuadraria con el saldo.
+const fecha=ts=>ts?new Date(ts*1000).toLocaleString('es',{hour12:false,day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit',second:'2-digit'}):'—';
+const dur=s=>s==null?'—':s<60?`${s} s`:`${Math.floor(s/60)} min ${s%60} s`;
+const FIN_SESION={boton:'botón',remoto:'desde el panel','vehiculo retirado':'auto retirado','saldo agotado':'saldo agotado',estop:'emergencia',sobretemperatura:'calor'};
+function pintaPagos(r){
+  const sel=$('selPago'), previo=sel.value;
+  sel.innerHTML='<option value="">Todas</option>'+r.resumen.map(x=>`<option value="${esc(x.uid)}">${esc(x.nombre)}</option>`).join('');
+  sel.value=previo;
+  const res=previo?r.resumen.filter(x=>x.uid===previo):r.resumen.filter(x=>x.cargas>0);
+  $('pagoRes').innerHTML=res.map(x=>`<div><b>${esc(x.nombre)}</b> · ${x.cargas} carga${x.cargas===1?'':'s'} · ${N(x.energia_kwh,3)} kWh · <b>${N(x.total_usd,3)} USD</b> pagados</div>`).join('')
+    ||'<div>Esta manilla todavía no pagó ninguna carga.</div>';
+  const total=r.pagos.reduce((a,p)=>a+(+p.costo_usd||0),0);
+  $('pagoTot').textContent=r.pagos.length?`${r.pagos.length} pago${r.pagos.length===1?'':'s'} · ${N(total,3)} USD en total`:'';
+  $('tPago').innerHTML=r.pagos.map(p=>`<tr><td class="num">${fecha(p.ts_fin)}</td><td>${esc(p.idtag||p.uid)}</td><td class="num">${esc(p.sesion)}</td>`+
+    `<td class="num">${N(p.energia_kwh,3)} kWh</td><td class="num">${dur(p.duracion_s)}</td><td class="num"><b>${N(p.costo_usd,3)} USD</b></td>`+
+    `<td class="num">${N(p.saldo_restante_usd,3)} USD</td><td>${esc(FIN_SESION[p.motivo]||p.motivo||'—')}</td><td class="mut"><code>${esc(p.pago_id||'—')}</code></td></tr>`).join('')
+    ||'<tr><td colspan="9" class="mut">Todavía no hay pagos con manilla.</td></tr>'}
+async function cargaPagos(){const u=$('selPago').value; pintaPagos(await api('/api/pagos'+(u?'?uid='+encodeURIComponent(u):'')))}
+$('selPago').onchange=()=>cargaPagos();
+$('bRf').onclick=async e=>{e.target.disabled=true;
+  try{const r=await post('/api/idtags/recargar',{uid:$('selRf').value,monto:+$('inRf').value});
+    $('rfUlt').textContent=r.ok?`Recarga hecha: saldo nuevo ${N(r.saldo_usd,2)} USD (simulado).`:`No se pudo recargar: ${r.error}`}
+  finally{e.target.disabled=false; cargaRf()}};
+
+// ---------------------------------------------------------------- OCPP
+function pintaOcpp(o){
+  const p=$('pOcpp');
+  if(!o||!o.activo){p.textContent='OCPP apagado';p.className='pill';
+    $('ocppDatos').innerHTML='<span>estado</span><span>apagado (OCPP_ENABLED=0)</span>';return}
+  const listo=o.conectado&&o.aceptado;
+  p.textContent='OCPP '+(listo?'conectado':o.conectado?'esperando Boot':'sin conexión');
+  p.className='pill '+(listo?'ok':o.conectado?'wait':'off');
+  const tx=o.transaccion;
+  const filas=[['cargador',o.cp_id],['CSMS',o.url],['conexión',listo?'aceptado por la CSMS':o.conectado?'conectado, esperando BootNotification':'sin conexión'+(o.ultimo_error?' ('+o.ultimo_error+')':'')],
+    ['conector',o.estado_conector||'—'],['transacción',tx?`${tx.transaction_id??'pendiente'} · sesión ${tx.sesion} · idTag ${tx.idtag}`:'ninguna abierta'],
+    ['mensajes',`${o.enviados} enviados · ${o.recibidos} recibidos${o.en_cola?' · '+o.en_cola+' en cola':''}`]];
+  $('ocppDatos').innerHTML=filas.map(([k,v])=>`<span>${esc(k)}</span><span>${esc(v)}</span>`).join('');
+}
+async function cargaOcpp(){
+  const r=await api('/api/ocpp?n=15'); pintaOcpp(r.estado);
+  $('tOcpp').innerHTML=r.mensajes.map(m=>{
+    const tipo=m.tipo===2?'':m.tipo===3?'respuesta':'error';
+    return `<tr><td class="num">${hora(m.ts)}</td><td class="mut" title="${m.direccion==='tx'?'el cargador a la CSMS':'la CSMS al cargador'}">${m.direccion==='tx'?'→':'←'}</td>
+      <td class="${m.tipo===4?'lv-warning':''}">${esc(m.accion||'')} <span class="mut">${tipo}</span></td><td class="mut">${esc(String(m.payload).slice(0,70))}</td></tr>`}).join('')
+    ||'<tr><td colspan="4" class="mut">sin mensajes</td></tr>';
+}
+
+// ---------------------------------------------------------------- estado general
+function pills(s){
+  // Modo híbrido: un puente al broker local y otro a HiveMQ. Verde si los
+  // dos están, amarillo si queda uno solo (por ejemplo, sin internet).
+  const pu=s.broker.puentes||[{nombre:'nube',conectado:s.broker.conectado}];
+  const nom={local:'local',nube:'HiveMQ'};
+  const vivos=pu.filter(p=>p.conectado).length;
+  $('pBroker').textContent=pu.map(p=>(nom[p.nombre]||p.nombre)+(p.conectado?' ✓':' ✗')).join(' · ');
+  $('pBroker').className='pill '+(vivos===pu.length?'ok':vivos?'wait':'off');
+  $('pBroker').title=pu.map(p=>`${p.host}:${p.puerto} · ${p.recibidos} recibidos`+(p.copiados?` · ${p.copiados} copiados a HiveMQ`:'')).join(' | ');
+  const on=s.nodo&&s.nodo.online;
+  const via=on&&s.nodo.broker?` (vía ${nom[s.nodo.broker]||s.nodo.broker})`:'';
+  $('pNodo').textContent='nodo '+(on?'en línea':'sin señal')+via; $('pNodo').className='pill '+(on?'ok':'off');
+  $('pNube').textContent='ThingSpeak '+(s.nube.activa?`${s.nube.enviados} envíos`:'apagado')+(s.nube.talkback?' · TalkBack':'');
+  $('pNube').className='pill '+(s.nube.activa?'ok':'');
+  pintaOcpp(s.ocpp); pintaBill(s.billetera); frescura()}
+
 async function init(){
-  const s=await (await fetch('/api/estado')).json(); pills(s); pinta(s.lectura);
-  (await (await fetch('/api/historico?horas=1')).json()).forEach(r=>agrega(r.ts_nodo,r.pv_kw,r.carga_kw,r.ev_kw,r.red_kw));
-  const ev=await (await fetch('/api/eventos?n=40')).json(); ev.forEach(e=>$('tEv').appendChild(filaEv(e)));
-  cargaCm();
+  const s=await api('/api/estado'); pills(s); pinta(s.lectura);
+  (await api('/api/historico?horas=1')).forEach(r=>agrega(r.ts_nodo,r.pv_kw,r.carga_kw,r.ev_kw,r.red_kw));
+  (await api('/api/eventos?n=60')).forEach(e=>$('tEv').appendChild(filaEv(e)));
+  cargaCm(); cargaRf(); cargaPagos(); cargaOcpp();
   const es=new EventSource('/api/stream');
   es.addEventListener('telemetria',m=>{const t=JSON.parse(m.data); pinta(t); agrega(t.ts,t.pv_kw,t.load_kw,t.charge_kw,t.grid_kw)});
-  es.addEventListener('evento',m=>{const e=JSON.parse(m.data); $('tEv').prepend(filaEv(e))});
+  // Al terminar una sesion pagada se refrescan los saldos y el historial.
+  es.addEventListener('evento',m=>{const e=JSON.parse(m.data); nuevoEv(e);
+    if(e.type==='session_end'&&e.data&&e.data.uid){cargaRf(); cargaPagos()}});
   es.addEventListener('ack',()=>cargaCm());
-  es.addEventListener('historial_nodo',m=>{const h=JSON.parse(m.data); $('res').textContent='historial local: '+h.readings.length+' lecturas, '+h.events.length+' eventos, flash libre '+Math.round(h.storage.free_bytes/1024)+' KB'});
-  setInterval(async()=>pills(await (await fetch('/api/estado')).json()),5000);
+  es.addEventListener('idtags',()=>cargaRf());
+  es.addEventListener('ocpp',()=>cargaOcpp());
+  es.addEventListener('billetera',m=>pintaBill(JSON.parse(m.data)));
+  es.addEventListener('historial_nodo',m=>{const h=JSON.parse(m.data);
+    $('res').textContent=`Historial local del nodo: ${h.readings.length} lecturas, ${h.events.length} eventos, flash libre ${Math.round(h.storage.free_bytes/1024)} KB`});
+  setInterval(async()=>pills(await api('/api/estado')),5000);
+  setInterval(cargaOcpp,15000);
 }
 init();
 </script>

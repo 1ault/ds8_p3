@@ -10,9 +10,9 @@ El diseño del circuito (dos breadboards, pines y colores) está explicado en
 
 | Proyecto | Enlace | Estado |
 |---|---|---|
-| Base del estudiante | <https://wokwi.com/projects/481987577531457537> | 14 partes, 8 conexiones; sin relé ni cableado completo |
-| Copia cableada de referencia | <https://wokwi.com/projects/481987487162024961> | 19 partes, 98 conexiones, con relé y firmware; ejecuta |
-| Solo circuito de referencia | <https://wokwi.com/projects/481987387493791745> | 19/98 conexiones, sin código |
+| **ds8_p3 (principal)** | <https://wokwi.com/projects/481987577531457537> | circuito actual: 20 partes, 62 conexiones, relé y RFID; ejecuta |
+| Copia de referencia anterior | <https://wokwi.com/projects/481987487162024961> | layout full-board de 19 partes/98 conexiones, con firmware |
+| Solo circuito anterior | <https://wokwi.com/projects/481987387493791745> | full-board de 19/98 conexiones, sin código |
 
 ## Importarlo en Wokwi (5 minutos)
 
@@ -22,7 +22,9 @@ El diseño del circuito (dos breadboards, pines y colores) está explicado en
    nombres:
    - `main.py` (obligatorio: Wokwi ejecuta este archivo)
    - `config.py`, `app.py`, `microgrid.py`, `sensors.py`, `actuators.py`,
-     `lcd_i2c.py`, `storage.py`, `clock.py`, `mqtt_client.py`, `net.py`
+     `lcd_i2c.py`, `storage.py`, `clock.py`, `mqtt_client.py`, `net.py`,
+     `commands.py`, `control.py`, `inputs.py`, `network_runner.py`,
+     `tasks.py`, `utils.py`
 3. Abre la pestaña `diagram.json` y pega el contenido de
    [`diagram.json`](diagram.json) de esta carpeta.
 4. Pulsa **Play**.

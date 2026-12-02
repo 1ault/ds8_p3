@@ -1,41 +1,84 @@
-# Puesta en marcha
+# Ponerlo en marcha
 
-Guía corta para dejar el sistema funcionando: backend + base de datos, Wokwi
-(web o VS Code) y ThingSpeak. El circuito está en
-[`circuito.md`](circuito.md); el firmware en
-[`firmware/README_WOKWI.md`](../firmware/README_WOKWI.md) y
-[`firmware/README_VSCODE.md`](../firmware/README_VSCODE.md).
+Esta guía te lleva desde cero hasta ver el cargador funcionando: el backend
+con su base de datos y su panel, el nodo corriendo en Wokwi y, si quieres, la
+nube de ThingSpeak. Las tres partes son independientes, así que puedes
+probarlas por separado.
 
-> Índice de toda la documentación: [`README.md`](README.md). Antes de
-> entregar, revisa [`cumplimiento_requisitos.md`](cumplimiento_requisitos.md)
-> y [`checklist.md`](checklist.md): el circuito actual y las capturas todavía
-> no están unificados.
+## Lo que necesitas
 
-## 0. Requisitos
+Python 3.11 o más nuevo y Git. Para el simulador, un navegador (Chrome o
+Firefox van bien) si usas Wokwi en la web, o VS Code con la extensión
+**Wokwi Simulator** si prefieres trabajar desde el editor. La cuenta de
+ThingSpeak es opcional: sin ella todo funciona en local.
 
-- Python 3.11 o superior.
-- Git.
-- Navegador (Chrome o Firefox) para Wokwi web, o VS Code + extensión
-  **Wokwi Simulator**.
-- Opcional: cuenta de ThingSpeak (canal de 8 campos y TalkBack).
+## El backend, la base de datos y el panel
 
-## 1. Backend, base de datos y panel
+El backend es el corazón del lado del servidor: recibe lo que manda el nodo,
+lo guarda en SQLite y te muestra un panel en vivo. Para levantarlo, crea un
+entorno virtual, instala las dependencias y prepara tu `.env` a partir de la
+plantilla:
 
 ```powershell
 python -m venv .venv
 .venv\Scripts\pip install -r requirements.txt
 copy .env.example .env
-# edita .env y completa las claves de ThingSpeak (o déjalas vacías)
+copy firmware\secretos.example.py firmware\secretos.py
 .venv\Scripts\python -m backend.main
 ```
 
-- Panel: <http://127.0.0.1:8000>.
-- SQLite: `data/evcharge.db` (se crea sola desde `sql/schema.sql`).
-- El backend busca `.env` en la raíz y, si no existe, en `entregables/.env`.
-- Sin claves de ThingSpeak el sistema funciona igual en local; la nube queda
-  desactivada.
+En el `.env` puedes poner las claves de ThingSpeak o dejarlas vacías; sin
+ellas la nube simplemente queda apagada.
 
-### CLI de históricos
+Lo que sí necesitas es una clave para firmar los comandos. Genera una:
+
+```powershell
+.venv\Scripts\python -c "import secrets; print(secrets.token_hex(32))"
+```
+
+y pégala en dos lugares: como `CMD_KEY=` en el `.env` y como
+`CMD_KEY = "..."` en `firmware/secretos.py`. Si no coinciden, la Pico
+rechaza los comandos del panel con el motivo "firma invalida". El
+`secretos.py` no se sube a GitHub. Por qué hace falta está en
+[`seguridad.md`](seguridad.md).
+
+El `.env.example` ya trae `MQTT_PORT=8883` y `MQTT_TLS=1`, así que el
+backend se conecta al broker cifrado y validando su certificado.
+
+El backend también levanta **su propio broker MQTT** en el puerto 8884
+(el modo híbrido: la Pico se conecta ahí primero y así el panel funciona
+aunque no haya internet; se explica en [`arquitectura.md`](arquitectura.md)).
+No hay que instalar nada. La primera vez que arranca, verás en la terminal:
+
+```
+certificados del broker local creados en ...\data\certs
+MQTT_CA_LOCAL al dia en firmware/secretos.py
+broker local en 127.0.0.1:8884 (TLS)
+[local] conectado a 127.0.0.1:8884
+[nube] conectado a broker.hivemq.com:8883
+```
+
+Los certificados se crean con el `openssl` que viene con Git para Windows,
+y la CA queda escrita en `firmware/secretos.py`. Por eso conviene copiar
+`secretos.example.py` **antes** de arrancar el backend, como en los comandos
+de arriba. Si quieres hacerlo a mano:
+
+```powershell
+.venv\Scripts\python -m backend.certificados
+```
+
+Si no quieres el broker local, pon `LOCAL_BROKER=0` en el `.env` y todo
+vuelve a pasar solo por HiveMQ. El backend busca el `.env` primero
+en la raíz del proyecto y, si no lo encuentra, en `entregables/.env`.
+
+Con el backend corriendo, abre <http://127.0.0.1:8000> (o el puerto que
+pusiste en `WEB_PORT`) y entra con `PANEL_USER` y `PANEL_PASSWORD` en la
+pantalla de login. La
+base de datos aparece sola en `data/evcharge.db` la primera vez, creada a
+partir de `sql/schema.sql`.
+
+Si prefieres la terminal al panel, la CLI te deja consultar el histórico y
+mandar comandos:
 
 ```powershell
 .venv\Scripts\python -m backend.cli lecturas --n 20
@@ -45,66 +88,123 @@ copy .env.example .env
 .venv\Scripts\python -m backend.cli enviar "set_mode:eco"
 ```
 
-## 2. Nodo en Wokwi (web)
+## El nodo en Wokwi, desde el navegador
 
-1. Crea un proyecto **MicroPython on Raspberry Pi Pico W** en
-   <https://wokwi.com>.
-2. Sube los 11 `.py` de `firmware/` y pega `firmware/diagram.json` en la
-   pestaña `diagram.json`.
-3. Play. La Pico se conecta a `Wokwi-GUEST`, sincroniza el reloj y publica en
-   `ds8/evcharge/ev01/#`.
+La forma más rápida es abrir directamente el proyecto
+[ds8_p3](https://wokwi.com/projects/481987577531457537), que ya tiene el
+circuito armado, y pulsar **Play**.
 
-Detalle paso a paso: [`firmware/README_WOKWI.md`](../firmware/README_WOKWI.md).
+Ese proyecto es público, así que su `secretos.py` trae la clave de ejemplo
+(`pon-aqui-la-clave`) y no la real. La Pico arranca, mide y publica igual,
+pero rechaza los comandos firmados que manda tu backend, porque la firma no
+coincide. Para probar los comandos, abre tu propia copia del proyecto y pon
+ahí la misma `CMD_KEY` que tienes en el `.env`.
 
-Proyectos ya cargados:
+Si quieres armarlo tú desde cero, crea un proyecto nuevo de **MicroPython on
+Raspberry Pi Pico W** en <https://wokwi.com>, sube los 19 archivos `.py` de
+la carpeta `firmware/` (más tu `secretos.py`) y pega el contenido de `firmware/diagram.json` en la
+pestaña del diagrama. Al darle Play, la Pico se conecta a la red
+`Wokwi-GUEST`, pone su reloj en hora y empieza a publicar en
+`ds8/evcharge/ev01/#`. Si el backend está corriendo, en unos segundos verás
+los datos en el panel.
 
-- Base del estudiante (sin cableado completo):
-  <https://wokwi.com/projects/481987577531457537>.
-- Copia cableada de referencia, con relé y firmware:
-  <https://wokwi.com/projects/481987487162024961>.
-- Solo circuito de referencia:
-  <https://wokwi.com/projects/481987387493791745>.
+El paso a paso con capturas está en
+[`firmware/README_WOKWI.md`](../firmware/README_WOKWI.md).
 
-## 3. Nodo en Wokwi (VS Code)
+Desde el navegador, la Pico no llega a tu computadora, así que el broker
+local no le sirve: lo prueba, no lo encuentra y se conecta a HiveMQ. Funciona
+igual, pero necesita internet. Para el modo híbrido completo usa VS Code.
 
-1. Instala la extensión **Wokwi Simulator** y solicita la licencia gratuita.
-2. Descarga `RPI_PICO_W-20260406-v1.28.0.uf2` en `firmware/` (no se versiona).
-3. Abre la carpeta `firmware/`, ejecuta **Wokwi: Start Simulator** y luego
-   `subir_a_wokwi.bat`.
+En Wokwi hay además dos proyectos de un diseño anterior que guardamos como
+referencia: una
+[copia con el montaje en dos breadboards grandes](https://wokwi.com/projects/481987487162024961)
+y otra con
+[solo ese circuito](https://wokwi.com/projects/481987387493791745). El que
+vale hoy es ds8_p3.
 
-Detalle: [`firmware/README_VSCODE.md`](../firmware/README_VSCODE.md).
+## El nodo en Wokwi, desde VS Code
 
-## 4. Pruebas
+La extensión de VS Code es útil cuando quieres cambiar el firmware y
+probarlo rápido. Instala **Wokwi Simulator** y pide su licencia gratuita.
+Después descarga el firmware de MicroPython
+`RPI_PICO_W-20260406-v1.28.0.uf2` en la carpeta `firmware/` (no está en el
+repositorio porque es un binario grande). Abre esa carpeta en VS Code, inicia
+el simulador con **Wokwi: Start Simulator** y ejecuta `subir_a_wokwi.bat`
+para copiar los módulos a la Pico simulada. El `.bat` copia también
+`secretos.py` y avisa si falta. Al terminar hace un *soft-reset*: el reset
+completo cortaba el puerto serie del simulador y la placa quedaba muda.
+
+Desde VS Code la Pico sí llega a tu computadora, con el nombre
+`host.wokwi.internal`. Si el backend está corriendo, en el monitor serie
+verás `usando el broker local (host.wokwi.internal:8884)`; si no, después de
+dos intentos dice `broker local no disponible` y se conecta a HiveMQ.
+Arranca el backend **antes** de subir el firmware, para que `secretos.py` ya
+tenga la CA del broker local.
+
+Los detalles, y qué hacer si la copia falla, están en
+[`firmware/README_VSCODE.md`](../firmware/README_VSCODE.md).
+
+## Las pruebas
+
+Para correr las pruebas instala también las dependencias de desarrollo:
 
 ```powershell
 .venv\Scripts\pip install -r requirements-dev.txt
 .venv\Scripts\python -m pytest -q
-.venv\Scripts\python scripts\validar_circuito.py
 ```
 
-## 5. Entregables
+Deberías ver `94 passed`. Qué prueba cada una se explica en
+[`pruebas.md`](pruebas.md).
 
-La carpeta `entregables/` es local (está en `.gitignore`, salvo su README):
+## Los entregables
 
-| Archivo | Contenido |
-|---|---|
-| `entregables/.env` | claves reales de ThingSpeak (nunca se sube) |
-| `entregables/Wokwi_EV_SmartCharge_PicoW.zip` | firmware + `diagram.json` para Wokwi |
-| `docs/latex/informe.pdf` | informe final |
+Todo lo que se sube a Teams se junta en la carpeta `entregables/`, que vive
+solo en tu computadora. Hay un script que la arma con la última versión de
+todo; el ZIP de Wokwi y el `.env` se agregan a mano. La explicación completa
+está en [`../entregables/README.md`](../entregables/README.md).
 
-Para regenerar el ZIP y el informe:
+## Cuando algo no funciona
 
-```powershell
-.venv\Scripts\python scripts\descargar_zip_wokwi.py   # requiere el proyecto Wokwi
-.venv\Scripts\python scripts\compilar_docs.py
-```
+Estos son los tropiezos más comunes y cómo salir de ellos:
 
-## 6. Problemas frecuentes
-
-| Síntoma | Causa / solución |
-|---|---|
-| Wokwi no pasa de `Conectando WiFi` | `Wokwi-GUEST` no entregó IP: detén y vuelve a iniciar la simulación |
-| El nodo no aparece en el panel | broker caído o tópico distinto; revisa `firmware/config.py` y `.env` |
-| ThingSpeak no recibe | claves vacías o intervalo < 15 s; revisa `.env` y `THINGSPEAK_INTERVAL_S` |
-| El panel no abre | puerto 8000 ocupado; cambia `WEB_PORT` en `.env` |
-| `subir_a_wokwi.bat` falla con *raw repl* | haz clic en la pestaña de Wokwi, `Ctrl+C`, `Ctrl+A` y reintenta |
+- **Wokwi se queda en "Conectando WiFi".** A veces `Wokwi-GUEST` no entrega
+  una IP. Detén la simulación y vuelve a iniciarla; el firmware reintenta
+  solo, pero un reinicio suele ser más rápido.
+- **La simulación va muy lenta** (el indicador de velocidad muestra un
+  porcentaje muy bajo y el reloj casi no avanza). Suele ser algo del lado de
+  Wokwi, no del circuito. Espera un rato y vuelve a intentarlo.
+- **El nodo no aparece en el panel.** Puede que el broker esté caído o que el
+  tópico no coincida. Compara `firmware/config.py` con tu `.env`.
+- **ThingSpeak no recibe nada.** Revisa que las claves del `.env` no estén
+  vacías y que `THINGSPEAK_INTERVAL_S` no sea menor que 15.
+- **El panel no abre.** Probablemente otro programa ya usa el puerto 8000.
+  Cambia `WEB_PORT` en el `.env` por uno libre (por ejemplo 8765) y abre
+  el panel en ese puerto.
+- **Los comandos del panel vuelven como `RECHAZADO` con "firma invalida".**
+  La `CMD_KEY` del `.env` y la de `firmware/secretos.py` no son iguales, o
+  subiste el firmware sin `secretos.py`. Si dice "comando vencido", el reloj
+  de la Pico está muy atrasado: reinicia la simulación para que vuelva a
+  pedir la hora.
+- **La Pico no se conecta al broker (`MQTT conectado` nunca aparece).**
+  Con TLS, la Pico necesita la hora real para aceptar el certificado.
+  Revisa que el monitor serie diga `reloj sincronizado`. Si cambiaste de
+  broker, cambia también `MQTT_CA` en `firmware/config.py`.
+- **Toda manilla se rechaza con "sin lista de saldos".** La Pico nunca
+  recibió la lista firmada: revisa que el backend esté corriendo y
+  conectado, y que la `CMD_KEY` sea la misma en los dos lados. Si en el
+  panel aparece `lista_rechazada` con "firma invalida", es la clave.
+- **`conexion MQTT fallida (OSError ...)` en bucle después de mucho rato.**
+  El saludo TLS necesita un bloque grande de memoria libre. La Pico limpia
+  la memoria antes de cada intento; si aun así no conecta, reinicia la
+  simulación.
+- **La Pico siempre dice `broker local no disponible`.** Revisa que el
+  backend esté corriendo y que en su terminal diga `broker local en
+  127.0.0.1:8884 (TLS)`. Si dice que no pudo abrirlo, otro programa usa el
+  8884: cambia `LOCAL_BROKER_PORT` en el `.env` y `MQTT_LOCAL_PORT` en
+  `firmware/config.py`. Si borraste `data/certs/`, la CA cambió: sube de
+  nuevo el firmware con el `secretos.py` nuevo.
+- **El backend dice `broker local SIN TLS`.** No encontró `openssl`.
+  Instala Git para Windows (lo trae) o pon `LOCAL_BROKER_TLS=0`; en ese caso
+  la Pico no usa el broker local y va directo a HiveMQ.
+- **`subir_a_wokwi.bat` falla con un mensaje de *raw repl*.** Haz clic en la
+  pestaña de Wokwi, pulsa `Ctrl+C` y luego `Ctrl+A`, y vuelve a ejecutarlo.

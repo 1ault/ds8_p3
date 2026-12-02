@@ -1,22 +1,26 @@
-# Plataforma en la nube: ThingSpeak
+# La nube: ThingSpeak
 
-ThingSpeak cumple dos funciones:
+El enunciado pide una plataforma en la nube que haga dos cosas: mostrar los
+datos en un dashboard en tiempo real y mandar comandos de vuelta al
+dispositivo. Elegimos **ThingSpeak** porque es la que recomienda el curso,
+tiene un plan gratuito suficiente y resuelve las dos cosas con un mismo
+servicio:
 
-1. **Visualización en la nube:** un canal de 8 campos con gráficas históricas.
-2. **Comandos nube → nodo:** la aplicación *TalkBack* encola órdenes que el
-   backend recoge y publica por MQTT.
+- un **canal** de 8 campos, con sus gráficas, hace de dashboard;
+- y la aplicación **TalkBack** funciona como una cola de órdenes que el
+  backend revisa y le pasa al nodo por MQTT.
 
-Sin claves configuradas, el sistema funciona igual en local; la nube es un
-extra que se activa con variables de entorno.
+Algo que conviene saber desde el principio: la nube es un complemento. Si no
+configuras ninguna clave, el sistema funciona exactamente igual en local, con
+su panel y su base de datos. La nube se enciende sola en cuanto pones las
+claves en el `.env`.
 
----
+## Crear el canal
 
-## 1. Crear el canal
+Entra a <https://thingspeak.com>, crea una cuenta gratuita y ve a
+**Channels → New Channel**. El canal necesita estos 8 campos:
 
-1. Entrar a <https://thingspeak.com> y crear una cuenta gratuita.
-2. **Channels → New Channel** con estos 8 campos:
-
-| Campo | Nombre | Unidad | Variable del backend |
+| Campo | Nombre | Unidad | De dónde sale |
 |---|---|---|---|
 | field1 | Solar | kW | `pv_kw` |
 | field2 | Edificio | kW | `load_kw` |
@@ -24,11 +28,11 @@ extra que se activa con variables de entorno.
 | field4 | Red | kW | `grid_kw` |
 | field5 | Temperatura | °C | `temp_c` |
 | field6 | Energía sesión | kWh | `session_kwh` |
-| field7 | Estado | código | `state_code` (0–4) |
+| field7 | Estado | código | `state_code` (0 a 4) |
 | field8 | Límite red | kW | `grid_limit_kw` |
 
-3. Guardar y copiar el **Channel ID** y la **Write API Key**.
-4. Completar `.env`:
+Cuando lo guardes, copia el **Channel ID** y la **Write API Key** (la de
+lectura también, si la quieres) y ponlos en tu `.env`:
 
 ```ini
 THINGSPEAK_CHANNEL=1234567
@@ -37,17 +41,14 @@ THINGSPEAK_READ_KEY=YYYYYYYYYYYYYYYY
 THINGSPEAK_INTERVAL_S=20
 ```
 
-Al arrancar, el backend registra `ThingSpeak ACTIVA` y empieza a subir una
-lectura cada 20 s. El plan gratuito permite una actualización cada 15 s; el
-backend usa 20 s para no gastar la cuota.
+Al arrancar, el backend escribe `ThingSpeak ACTIVA` en la consola y empieza a
+subir una lectura cada 20 segundos. El plan gratuito permite una cada 15; le
+dejamos un margen para no chocar con el límite.
 
----
+## Mandar órdenes con TalkBack
 
-## 2. Activar TalkBack
-
-1. En el canal: **Apps → TalkBack → Add a TalkBack app**.
-2. Copiar el **TalkBack ID** y la **API Key**.
-3. Configurar:
+Dentro del canal, ve a **Apps → TalkBack → Add a TalkBack app**. Copia el
+**TalkBack ID** y su **API Key** y agrégalos al `.env`:
 
 ```ini
 THINGSPEAK_TALKBACK_ID=9876
@@ -55,61 +56,73 @@ THINGSPEAK_TALKBACK_KEY=ZZZZZZZZZZZZZZZZ
 TALKBACK_INTERVAL_S=10
 ```
 
-4. Escribir comandos en la cola de TalkBack con el mismo formato de la CLI:
+A partir de ahí, cualquier texto que escribas en la cola de TalkBack se
+convierte en un comando para el cargador. El formato es el mismo de la CLI:
+el nombre del comando y, si tiene argumento, dos puntos y el valor.
 
-| Texto en TalkBack | Comando resultante |
+| Lo que escribes en TalkBack | Lo que pasa en el cargador |
 |---|---|
-| `start` | inicia la sesión |
-| `stop` | detiene la sesión |
+| `start` | empieza la sesión |
+| `stop` | termina la sesión |
 | `estop` | parada de emergencia |
-| `reset` | restablece una falla |
-| `set_mode:eco` | modo solo solar |
-| `set_limit:7.5` | límite de red |
-| `demand_response:3.0` | límite temporal |
-| `demand_response:off` | quita el límite |
-| `history:5` | pide historial al nodo |
+| `reset` | sale de una falla |
+| `set_mode:eco` | pasa a cargar solo con el excedente solar |
+| `set_limit:7.5` | cambia el límite de la red a 7,5 kW |
+| `demand_response:3.0` | la distribuidora pide un tope de 3 kW |
+| `demand_response:off` | se quita ese tope |
+| `history:5` | el nodo manda sus últimas 5 lecturas |
 | `mute:on` | silencia el buzzer |
 
-El backend consulta `execute.json` cada 10 s y ejecuta el comando por el mismo
-camino auditado del panel: valida, registra, publica y espera ACK.
+El backend revisa TalkBack cada 10 segundos. Cuando encuentra una orden, la
+trata exactamente igual que una del panel: la valida, la anota en la base de
+datos, la publica por MQTT y espera la confirmación del nodo. La única
+diferencia es que en la tabla de comandos aparece con origen `thingspeak`.
 
----
+## Cuando algo falla
 
-## 3. Comportamiento ante fallos
+La nube nunca debería tumbar el resto del sistema, y para eso todas las
+llamadas están protegidas. Esto es lo que pasa en cada caso:
 
-| Situación | Comportamiento |
+| Situación | Qué hace el sistema |
 |---|---|
-| Sin claves | `activa = False`; todo funciona en local |
-| ThingSpeak responde `0` | se cuenta como error y se registra el motivo |
-| Timeout de red | error controlado; no bloquea el bucle de MQTT |
-| Cuota agotada | se omiten envíos hasta el siguiente intervalo |
-| TalkBack sin comandos | devuelve `None` y no pasa nada |
+| No hay claves | la nube queda inactiva y todo sigue en local |
+| ThingSpeak responde `0` (rechazó el dato) | se cuenta como error y se guarda el motivo |
+| La red tarda demasiado | se corta la espera sin bloquear el MQTT |
+| Se agotó la cuota | se saltan envíos hasta el siguiente intervalo |
+| TalkBack no tiene órdenes | no pasa nada |
 
-Todas las llamadas a la nube están dentro de `try/except` y devuelven `False`;
-el panel muestra el bloque `nube` de `/api/estado` con enviados, errores y
-último error.
+En el panel, el bloque de la nube muestra cuántos envíos salieron bien,
+cuántos fallaron y cuál fue el último error. Es lo mismo que devuelve
+`/api/estado`.
 
----
+## Cómo comprobar que funciona
 
-## 4. Verificación rápida
+Arranca el backend y abre <http://127.0.0.1:8000>. En el panel, la etiqueta
+de **ThingSpeak** debería decir `activa`, y el contador de envíos debería ir
+subiendo. Si abres el canal en ThingSpeak, verás los 8 campos actualizarse
+cada 20 segundos.
 
-1. Arrancar el backend y abrir <http://127.0.0.1:8000>.
-2. En el panel, la píldora **ThingSpeak** debe decir `activa` y subir el
-   contador de envíos.
-3. En el canal, ver los 8 campos actualizándose cada 20 s.
-4. En TalkBack, escribir `set_mode:eco`; en ≤ 10 s debe aparecer el comando
-   con origen `thingspeak` en la tabla de comandos y el nodo cambiar de modo.
-5. En `data/evcharge.db`, `SELECT * FROM comandos ORDER BY ts_envio DESC;`
-   debe mostrar el comando con `origen='thingspeak'`.
+Para probar el otro sentido, escribe `set_mode:eco` en TalkBack. En menos de
+10 segundos el comando debería aparecer en la tabla de comandos del panel,
+con origen `thingspeak`, y el nodo debería cambiar de modo. Si quieres verlo
+en la base de datos:
 
----
+```sql
+SELECT * FROM comandos ORDER BY ts_envio DESC;
+```
 
-## 5. Seguridad de las claves
+## Cuidar las claves
 
-- El `.env` con las claves **no se versiona** (`.gitignore`); la plantilla
-  pública es [`.env.example`](../.env.example).
-- Si las claves estuvieron en un commit público, **rótalas** en ThingSpeak
-  (Write, Read y TalkBack) y actualiza `.env`.
-- No publiques capturas con la Write Key visible.
-- Para producción, usa un canal privado y restringe quién puede escribir en
-  TalkBack.
+Las claves de ThingSpeak son como contraseñas: quien tenga la Write Key puede
+escribir en tu canal y, con la de TalkBack, mandarle órdenes a tu cargador.
+Por eso:
+
+- el `.env` con las claves **nunca se sube a GitHub** (está en el
+  `.gitignore`); lo que se versiona es la plantilla
+  [`.env.example`](../.env.example);
+- si alguna vez una clave terminó en un commit público, lo correcto es
+  **regenerarla** en ThingSpeak (Write, Read y TalkBack) y actualizar el
+  `.env`;
+- tampoco conviene publicar capturas donde se vea la Write Key;
+- y para algo más serio que una demo, el canal debería ser privado y TalkBack
+  debería estar limitado a quien corresponda.
