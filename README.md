@@ -3,13 +3,14 @@
 [![Python](https://img.shields.io/badge/Python-3.11%2B-3776AB)](https://www.python.org/)
 [![MicroPython](https://img.shields.io/badge/MicroPython-Pico%20W-2b2728)](https://micropython.org/)
 [![Wokwi](https://img.shields.io/badge/Wokwi-simulaci%C3%B3n-orange)](https://wokwi.com/)
-[![pruebas](https://img.shields.io/badge/pytest-24%20passed-brightgreen)](tests/)
+[![pruebas](https://img.shields.io/badge/pytest-94%20passed-brightgreen)](tests/)
 
 **Proyecto final de Desarrollo de Software VIII (UTP)** — escenario 5:
 *Microred Eléctrica e Infraestructura de Carga para Vehículos Eléctricos
 (Smart EV Charging)*.
 
 **Repositorio:** <https://github.com/1ault/ds8_p3>
+**Simulación en Wokwi:** <https://wokwi.com/projects/481987577531457537>
 
 El sistema simula en Wokwi un punto de carga de **7,4 kW** que comparte la
 acometida de un edificio con paneles solares. Una **Raspberry Pi Pico W** mide
