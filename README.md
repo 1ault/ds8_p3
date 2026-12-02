@@ -386,3 +386,12 @@ Ninguna de estas limitaciones impide la demo local, pero sí deben declararse
 en la sustentación. El detalle y el estado están en
 [`docs/checklist.md`](docs/checklist.md) y
 [`docs/cumplimiento_requisitos.md`](docs/cumplimiento_requisitos.md).
+
+## Integrantes y grupo
+
+- Grupo 1: 
+- Integrantes:
+  - Abdias Ruedas 8-1011-2210 
+  - Jose Sanchez 8-1032-2111
+  - Miguel Martinez 8-960-778
+  - Whitney Ault 8-984-1977
