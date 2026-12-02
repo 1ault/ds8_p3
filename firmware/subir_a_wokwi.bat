@@ -82,6 +82,6 @@ echo    [ev] WiFi conectado: 10.10.0.x
 echo    [ev] reloj sincronizado ...
 echo    [ev] evento online
 echo  Luego arranca el backend:  .venv\Scripts\python -m backend.main
-echo  y abre el panel:           http://127.0.0.1:WEB_PORT  (8000 por defecto)
+echo  y abre el panel:           http://127.0.0.1:WEB_PORT  (8765 por defecto)
 echo ============================================================
 pause

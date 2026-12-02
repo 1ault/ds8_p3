@@ -52,8 +52,8 @@ Para `curl` y los scripts se sigue aceptando usuario y clave en la cabecera.
 Sin credenciales la API responde 401, y con ellas responde 200:
 
 ```powershell
-curl.exe -i http://127.0.0.1:8000/api/estado
-curl.exe -u admin:una-clave-larga-y-unica http://127.0.0.1:8000/api/estado
+curl.exe -i http://127.0.0.1:8765/api/estado
+curl.exe -u admin:una-clave-larga-y-unica http://127.0.0.1:8765/api/estado
 ```
 
 Un consejo: no cambies `WEB_HOST` a `0.0.0.0` para abrir el panel a la red

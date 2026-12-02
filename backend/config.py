@@ -57,7 +57,7 @@ class Config:
     cmd_key: str = field(default_factory=lambda: _env("CMD_KEY"))
     ack_timeout_s: float = field(default_factory=lambda: float(_env("ACK_TIMEOUT_S", "8")))
     web_host: str = field(default_factory=lambda: _env("WEB_HOST", "127.0.0.1"))
-    web_port: int = field(default_factory=lambda: int(_env("WEB_PORT", "8000")))
+    web_port: int = field(default_factory=lambda: int(_env("WEB_PORT", "8765")))
     panel_user: str = field(default_factory=lambda: _env("PANEL_USER", "admin"))
     panel_password: str = field(default_factory=lambda: _env("PANEL_PASSWORD"))
     # Secreto para firmar la cookie de sesion del panel. Vacio = uno al azar

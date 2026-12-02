@@ -71,7 +71,7 @@ Si no quieres el broker local, pon `LOCAL_BROKER=0` en el `.env` y todo
 vuelve a pasar solo por HiveMQ. El backend busca el `.env` primero
 en la raíz del proyecto y, si no lo encuentra, en `entregables/.env`.
 
-Con el backend corriendo, abre <http://127.0.0.1:8000> (o el puerto que
+Con el backend corriendo, abre <http://127.0.0.1:8765> (o el puerto que
 pusiste en `WEB_PORT`) y entra con `PANEL_USER` y `PANEL_PASSWORD` en la
 pantalla de login. La
 base de datos aparece sola en `data/evcharge.db` la primera vez, creada a
@@ -177,8 +177,8 @@ Estos son los tropiezos más comunes y cómo salir de ellos:
   tópico no coincida. Compara `firmware/config.py` con tu `.env`.
 - **ThingSpeak no recibe nada.** Revisa que las claves del `.env` no estén
   vacías y que `THINGSPEAK_INTERVAL_S` no sea menor que 15.
-- **El panel no abre.** Probablemente otro programa ya usa el puerto 8000.
-  Cambia `WEB_PORT` en el `.env` por uno libre (por ejemplo 8765) y abre
+- **El panel no abre.** Probablemente otro programa ya usa el puerto 8765.
+  Cambia `WEB_PORT` en el `.env` por uno libre (por ejemplo 8000) y abre
   el panel en ese puerto.
 - **Los comandos del panel vuelven como `RECHAZADO` con "firma invalida".**
   La `CMD_KEY` del `.env` y la de `firmware/secretos.py` no son iguales, o

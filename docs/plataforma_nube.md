@@ -97,7 +97,7 @@ cuántos fallaron y cuál fue el último error. Es lo mismo que devuelve
 
 ## Cómo comprobar que funciona
 
-Arranca el backend y abre <http://127.0.0.1:8000>. En el panel, la etiqueta
+Arranca el backend y abre <http://127.0.0.1:8765>. En el panel, la etiqueta
 de **ThingSpeak** debería decir `activa`, y el contador de envíos debería ir
 subiendo. Si abres el canal en ThingSpeak, verás los 8 campos actualizarse
 cada 20 segundos.

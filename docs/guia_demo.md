@@ -18,7 +18,7 @@ cd C:\Users\Usuario\code\iot_sem
 
 Y deja abiertas estas ventanas, para no andar buscándolas en vivo:
 
-- el panel en <http://127.0.0.1:8000> (o el puerto de `WEB_PORT`), ya con la
+- el panel en <http://127.0.0.1:8765> (o el puerto de `WEB_PORT`), ya con la
   sesión iniciada;
 - el proyecto [ds8_p3](https://wokwi.com/projects/481987577531457537) en
   Wokwi, ya con **Play** pulsado;
@@ -107,7 +107,7 @@ Conviene tener una captura o una ventana lista de cada una:
 
 | Evidencia | Dónde | Qué tiene que verse |
 |---|---|---|
-| El panel funcionando | `127.0.0.1:8000` | los indicadores, la gráfica y los eventos |
+| El panel funcionando | `127.0.0.1:8765` | los indicadores, la gráfica y los eventos |
 | El monitor serie | Wokwi | WiFi, LCD y telemetría |
 | El circuito | Wokwi | las dos breadboards, el relé y el RFID |
 | La CLI | la terminal | históricos, eventos y comandos |

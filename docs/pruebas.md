@@ -260,7 +260,7 @@ Hay cosas que no se pueden probar con pytest y se comprueban mirando:
 |---|---|---|
 | El firmware en Wokwi | `python scripts\wokwi_sim.py --segundos 90` | una línea `[ev] tele ...` cada 5 s |
 | El backend | `.venv\Scripts\python -m backend.main` | el panel en `http://127.0.0.1:<WEB_PORT>`, con su página de login |
-| La API | `curl.exe -u admin:CLAVE http://127.0.0.1:8000/api/estado` | un JSON con `lectura` y `broker` |
+| La API | `curl.exe -u admin:CLAVE http://127.0.0.1:8765/api/estado` | un JSON con `lectura` y `broker` |
 | SQLite | `python -m backend.cli estadisticas --horas 24` | la tabla de históricos |
 | El circuito | `python scripts\ver_circuito.py .tmp\circuito.png` | una captura del circuito actual |
 

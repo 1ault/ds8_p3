@@ -25,7 +25,7 @@ repositorio. Los símbolos significan esto:
 | Registro de eventos y comandos | ✅ | las tablas `eventos` y `comandos`, con ACK y latencia |
 | Consultas de históricos | ✅ | 13 consultas, la CLI y la API |
 | Plataforma en la nube | ✅ | ThingSpeak con 8 campos (`backend/cloud.py`) |
-| Dashboard en tiempo real | ✅ | el panel con SSE en `127.0.0.1:8000` |
+| Dashboard en tiempo real | ✅ | el panel con SSE en `127.0.0.1:8765` |
 | Comandos desde la nube | ✅ | TalkBack → MQTT → ACK |
 | Programación por eventos | ✅ | interrupciones, Timer y asyncio en el nodo; paho → asyncio en el backend |
 | Ajustes que sobreviven a un reinicio | ✅ | `set_mode`, `set_limit` y `demand_response` se guardan en `estado.json` |
@@ -82,7 +82,7 @@ al final se regeneran las capturas, el ZIP y el informe.
 5. **Wokwi.** Que arranque, se conecte al WiFi, encuentre el LCD en `0x27` y
    mande telemetría.
 6. **El backend.** `python -m backend.main`, el panel en
-   <http://127.0.0.1:8000>, al menos una lectura en SQLite y una consulta de
+   <http://127.0.0.1:8765>, al menos una lectura en SQLite y una consulta de
    históricos.
 7. **ThingSpeak.** Completar el `.env` y ver salir un envío y entrar un
    comando de TalkBack. Si alguna clave quedó expuesta, regenerarla.
@@ -103,7 +103,7 @@ de la demo en vivo:
 |---|---|---|
 | El canal de ThingSpeak | thingspeak.com | los 8 campos con sus gráficas |
 | TalkBack | thingspeak.com | un comando en la cola |
-| El panel funcionando | `127.0.0.1:8000` | los indicadores, la gráfica y los eventos |
+| El panel funcionando | `127.0.0.1:8765` | los indicadores, la gráfica y los eventos |
 | El monitor serie | Wokwi | WiFi, LCD y telemetría |
 | SQLite | la terminal | `SELECT COUNT(*) FROM lecturas;` con filas |
 | GitHub | github.com | el README y la estructura |

@@ -285,7 +285,7 @@ Por dentro corren tres tareas: una procesa lo que llega por MQTT, otra sube
 datos a ThingSpeak cada 20 s y la tercera revisa cada 10 s si hay comandos
 nuevos en TalkBack. Si OCPP está encendido, una cuarta tarea mantiene la
 conexión con la CSMS (ver [`ocpp_rfid.md`](ocpp_rfid.md)). El panel se abre
-en `http://127.0.0.1:<WEB_PORT>` (8000 por defecto), pide usuario y clave en
+en `http://127.0.0.1:<WEB_PORT>` (8765 por defecto), pide usuario y clave en
 una página de login y después se actualiza solo, sin recargar la página.
 
 ## La nube

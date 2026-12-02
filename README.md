@@ -208,7 +208,7 @@ copy firmware\secretos.example.py firmware\secretos.py
 # y escribe su CA en firmware\secretos.py: sube el firmware despues
 ```
 
-- Panel: <http://127.0.0.1:8000> (el puerto sale de `WEB_PORT` en el `.env`). Se entra por una
+- Panel: <http://127.0.0.1:8765> (el puerto sale de `WEB_PORT` en el `.env`). Se entra por una
   página de login con `PANEL_USER` y `PANEL_PASSWORD`.
 - Base: `data/evcharge.db` (se crea desde `sql/schema.sql`).
 - El `.env` real vive en la raíz o en `entregables/.env`; **no se versiona**.
