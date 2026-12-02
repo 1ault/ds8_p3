@@ -40,6 +40,7 @@ Y si estás **preparando la entrega o la sustentación**, te sirven
 | [`entender_el_proyecto.md`](entender_el_proyecto.md) | el recorrido completo para alguien que llega por primera vez |
 | [`arquitectura.md`](arquitectura.md) | las capas del sistema, los módulos, la máquina de estados, el cálculo de potencia y las decisiones de diseño |
 | [`flujo_datos.md`](flujo_datos.md) | el viaje de una lectura hasta el panel y el de un comando hasta su confirmación |
+| [`protocolos.md`](protocolos.md) | el mapa de los protocolos (I²C, SPI, MQTT, TLS, HMAC, HTTP/SSE, ThingSpeak, OCPP): para qué sirve cada uno y dónde se explica a fondo |
 | [`base_datos.md`](base_datos.md) | las tablas de SQLite, sus vistas y las consultas de históricos |
 | [`plataforma_nube.md`](plataforma_nube.md) | cómo se usa ThingSpeak para el dashboard y para mandar órdenes con TalkBack |
 | [`circuito.md`](circuito.md) | cómo está armado el circuito en Wokwi y a qué pin va cada cosa |
